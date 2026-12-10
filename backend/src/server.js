@@ -1,5 +1,8 @@
 'use strict';
 
+// Must run before any third party module is required.
+require('./deps').ensureDeps();
+
 const express   = require('express');
 const helmet    = require('helmet');
 const http      = require('http');

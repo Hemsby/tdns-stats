@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Docker image now runs on Node.js 26 LTS, and Node.js 22 or later is now required.
+- Updated Express to the latest 4.x release and Helmet, js-yaml, Chart.js and marked to their latest versions, which fixes two known security issues.
+- Chart.js and marked are now loaded with integrity checks, so a tampered copy from the CDN is refused.
+- The example systemd unit in the README now waits for the network before starting.
+- Systemd installs now bring their dependencies up to date automatically when they start after an update.
+
+### Added
+
+- The README explains how to trust a private certificate authority, for servers whose certificates Node.js rejects.
+
 ## [2.6.1] - 2026-11-09
 
 ### Fixed

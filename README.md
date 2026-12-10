@@ -25,7 +25,7 @@ See the [CHANGELOG](CHANGELOG.md) for a full history of changes.
 
 ## Requirements
 
-- Node.js 18 or later
+- Node.js 22 or later (the current LTS, Node.js 26, is recommended). On minimal Debian or Ubuntu systems the official Node.js 26 binaries also need the `libatomic1` package.
 - Technitium DNS Server v15 or later
 - A query log app installed on each DNS server (e.g. Query Logs SQLite, MySQL, PostgreSQL) if you want the live feed and RTT metrics
 
@@ -83,8 +83,6 @@ cp config.example.yml config.yml
 Before building/starting, if you cloned to a different location than mentioned above, you **must** ensure you update the volume mounts in `docker-compose.yml` to point to the absolute path of the project directory on the host:
 
 ```yaml
-version: "3"
-
 services:
   tdns-stats:
     build: .
@@ -130,7 +128,8 @@ Create `/etc/systemd/system/tdns-stats.service`:
 ```ini
 [Unit]
 Description=Technitium DNS Statistics Dashboard
-After=network.target
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
@@ -138,6 +137,9 @@ WorkingDirectory=/opt/tdns-stats
 ExecStart=/usr/bin/node /opt/tdns-stats/backend/src/server.js
 Restart=always
 RestartSec=5
+Environment="DEPLOYMENT_TYPE=systemd"
+# Only needed if your DNS servers use certificates from a private CA, see below
+# Environment="NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/my-root-ca.crt"
 
 [Install]
 WantedBy=multi-user.target
@@ -154,6 +156,37 @@ systemctl daemon-reload
 systemctl enable tdns-stats
 systemctl start tdns-stats
 ```
+
+## Servers with certificates from a private CA
+
+If your Technitium servers use HTTPS certificates issued by your own certificate authority (for example a home lab or internal company CA), Node.js may refuse to connect to them, even when the CA is installed on the host. The log then shows errors such as `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `SELF_SIGNED_CERT_IN_CHAIN`.
+
+This happens because the official Node.js builds only trust their own bundled list of public CAs, not the operating system's certificate store. Some Linux distributions package Node.js so that it does use the system store, so a setup that worked before can break after switching to the official Node.js packages or upgrading Node.js.
+
+The fix is to tell Node.js about your CA with the `NODE_EXTRA_CA_CERTS` environment variable, pointing at your root CA certificate in PEM format. This works on every supported Node.js version and is preferred over setting `ignoreSsl: true`, which turns off certificate checking completely.
+
+**Systemd:** add this line to the `[Service]` section of the unit file, then run `systemctl daemon-reload` and `systemctl restart tdns-stats`:
+
+```ini
+Environment="NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/my-root-ca.crt"
+```
+
+On Node.js 26 you can instead use `Environment="NODE_USE_SYSTEM_CA=1"`, which makes Node.js trust every CA installed in the operating system's certificate store.
+
+**Docker:** the container does not see the host's certificate store, so mount the CA file into it and set the variable in `docker-compose.yml`:
+
+```yaml
+services:
+  tdns-stats:
+    # ...
+    environment:
+      - NODE_EXTRA_CA_CERTS=/etc/tdns-stats/my-root-ca.crt
+    volumes:
+      - /usr/local/share/ca-certificates/my-root-ca.crt:/etc/tdns-stats/my-root-ca.crt:ro
+      # ...existing volumes
+```
+
+Then run `docker compose up -d` to recreate the container.
 
 ## Auto-Update
 
@@ -176,6 +209,8 @@ The dashboard includes a built-in update checker that works with GitHub releases
 **Requirements by deployment method:**
 
 - **Systemd:** `Restart=always` in the service file (see above)
+
+After an update, a systemd install checks on startup whether the dependencies in `backend/package.json` changed or a new version was installed, and runs `npm update` itself if so, so no manual step is needed. This needs `npm` to be installed alongside Node.js and the service to be able to write to `backend/node_modules`. If the installed Node.js is older than the version tdns-stats requires, the dependencies are left as they are and a warning is written to the log; upgrade Node.js and restart the service to complete the update.
 - **Docker:** Requires two things in `docker-compose.yml`:
   - The Docker socket mounted: `/var/run/docker.sock:/var/run/docker.sock`
   - The full project directory mounted: `/your/path/tdns-stats:/app/host-project`
