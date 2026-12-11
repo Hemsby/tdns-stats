@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-11
+
 ### Added
 
 - The dashboard warns when the server runs a Node.js version too old to receive dependency updates.
