@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The dashboard warns when the server runs a Node.js version too old to receive dependency updates.
+
+### Changed
+
+- Updated Express to 5.x.
+- Docker updates now remove the previous tdns-stats image instead of leaving it behind.
+
+### Removed
+
+- The unused `/api/servers` endpoint.
+
 ## [2.7.0] - 2026-12-10
 
 ### Changed
