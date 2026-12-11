@@ -397,10 +397,6 @@ async function start() {
         req.on('close', cleanup);
     });
 
-    app.get('/api/servers', (req, res) => {
-        res.json(servers.map(s => ({ name: s.name, url: s.url })));
-    });
-
     app.get('/api/config', (req, res) => {
         const fallback = config.serverColors || ['blue', 'green', 'ora', 'pur', 'teal', 'yel'];
         const serverColors = {};

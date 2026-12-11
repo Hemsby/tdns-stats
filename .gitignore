@@ -5,4 +5,4 @@ config.yml
 .env
 
 # Planned / In Progress Feature Docs
-docs/*.md
+docs/**/*.md
