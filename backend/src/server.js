@@ -1,7 +1,8 @@
 'use strict';
 
 // Must run before any third party module is required.
-require('./deps').ensureDeps();
+const { ensureDeps, requiredNodeMajor } = require('./deps');
+ensureDeps();
 
 const express   = require('express');
 const helmet    = require('helmet');
@@ -20,6 +21,9 @@ const { listQueryLogApps, discoverQueryLogsApp, getCacheMaxEntries, getSettings,
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
 const VERSION = PACKAGE.version;
 const STARTED_AT = new Date().toISOString();
+// Below this, deps.js stops updating packages, so the dashboard warns about it.
+const NODE_REQUIRED = requiredNodeMajor(PACKAGE);
+const NODE_TOO_OLD  = NODE_REQUIRED > 0 && parseInt(process.versions.node, 10) < NODE_REQUIRED;
 const CLUSTER_KEY = '__cluster';
 
 const CONFIG_PATHS = [
@@ -273,6 +277,7 @@ async function start() {
 
     const updater = new Updater(path.join(__dirname, '../..'));
     await updater.detectCapability();
+    updater.scheduleImageCleanup();
 
     const app = express();
 
@@ -557,7 +562,13 @@ async function start() {
     });
 
     app.get('/api/version', (req, res) => {
-        res.json({ version: VERSION, updaterEnabled: updater.capable });
+        res.json({
+            version: VERSION,
+            updaterEnabled: updater.capable,
+            nodeVersion: process.versions.node,
+            nodeRequired: NODE_REQUIRED,
+            nodeTooOld: NODE_TOO_OLD,
+        });
     });
 
     app.get('/api/changelog', (req, res) => {

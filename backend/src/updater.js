@@ -8,6 +8,11 @@ const log = require('./log');
 
 const execAsync = promisify(exec);
 
+// Must match the CMD and WORKDIR in the Dockerfile.
+const IMAGE_FINGERPRINT = '["node","backend/src/server.js"]|/app';
+// The first run normally catches it; the second covers a slow helper.
+const IMAGE_CLEANUP_DELAYS_MS = [2 * 60 * 1000, 15 * 60 * 1000];
+
 class Updater {
     constructor(projectRoot) {
         this.projectRoot = projectRoot;
@@ -232,6 +237,47 @@ class Updater {
             console.error('[update] failed to trigger helper restart:', e.message);
             throw e;
         }
+    }
+
+    // Each Docker update rebuilds the image and leaves the previous one behind, untagged.
+    // That old image cannot be removed during the update, because the helper container that
+    // runs the rebuild is itself started from it. So the new container removes it once it is
+    // running, a little later, when the helper has gone.
+    scheduleImageCleanup() {
+        if (!this.capable || this.deploymentType !== 'docker') return;
+        if (!fs.existsSync('/var/run/docker.sock')) return;
+        for (const delay of IMAGE_CLEANUP_DELAYS_MS) {
+            setTimeout(() => {
+                this.removeOldImages().catch(e => log.debug('[update] image cleanup failed:', e.message));
+            }, delay).unref();
+        }
+    }
+
+    // Only untagged images that are tdns-stats builds (same start command and working
+    // directory as our Dockerfile) are removed. Other dangling images on the host are left
+    // alone, and docker rmi without force refuses anything a container still uses.
+    async removeOldImages() {
+        const { stdout } = await execAsync(
+            'docker images --filter dangling=true --quiet --no-trunc', { shell: '/bin/sh' }
+        );
+        const ids = [...new Set(String(stdout).split('\n').map(s => s.trim()))]
+            .filter(id => /^sha256:[0-9a-f]{64}$/.test(id));
+
+        let removed = 0;
+        for (const id of ids) {
+            try {
+                const { stdout: info } = await execAsync(
+                    `docker image inspect --format '{{json .Config.Cmd}}|{{.Config.WorkingDir}}' ${id}`,
+                    { shell: '/bin/sh' }
+                );
+                if (info.trim() !== IMAGE_FINGERPRINT) continue;
+                await execAsync(`docker rmi ${id}`, { shell: '/bin/sh' });
+                removed++;
+            } catch (e) {
+                log.debug(`[update] could not remove old image ${id.slice(7, 19)}:`, e.message);
+            }
+        }
+        if (removed > 0) console.log(`[update] removed ${removed} old tdns-stats image(s)`);
     }
 
     async updateSystemd() {

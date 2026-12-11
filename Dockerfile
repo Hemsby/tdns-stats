@@ -13,4 +13,5 @@ COPY CHANGELOG.md ./
 
 EXPOSE 3000
 
+# The updater finds old builds of this image by CMD and WORKDIR (updater.js IMAGE_FINGERPRINT).
 CMD ["node", "backend/src/server.js"]

@@ -2312,6 +2312,21 @@ const App = (() => {
         }
     }
 
+    function showNodeNotice(data) {
+        const el = document.getElementById('nodeNotice');
+        if (!el) return;
+        el.hidden = !data.nodeTooOld;
+        if (data.nodeTooOld) {
+            el.textContent = 'This server runs Node.js ' + data.nodeVersion + ', but tdns-stats needs Node.js ' +
+                data.nodeRequired + ' or later. Its packages, including security fixes, are not being updated. ' +
+                'Upgrade Node.js (26 recommended), then restart tdns-stats.';
+            // The navbar is fixed, so push the page down by the notice height (margins included).
+            const setOffset = () => document.documentElement.style.setProperty('--notice-h', (el.offsetHeight + 16) + 'px');
+            setOffset();
+            window.addEventListener('resize', setOffset);
+        }
+    }
+
     async function fetchVersion() {
         try {
             const res = await fetch('/api/version');
@@ -2319,6 +2334,7 @@ const App = (() => {
             if (data.version) {
                 state.updaterEnabled = data.updaterEnabled;
                 document.getElementById('versionPill').textContent = 'v' + data.version;
+                showNodeNotice(data);
                 setupUpdaterUI();
                 setupChangelog();
             }

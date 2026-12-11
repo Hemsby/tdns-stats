@@ -111,8 +111,8 @@ body::before {
 }
 :root[data-theme="light"] body::before { display: none; }
 
-#dashboardView { display: flex; flex-direction: column; min-height: 0; flex: 1; padding-top: 96px; }
-#cacheBlockedView { padding-top: 96px; }
+#dashboardView { display: flex; flex-direction: column; min-height: 0; flex: 1; padding-top: calc(96px + var(--notice-h, 0px)); }
+#cacheBlockedView { padding-top: calc(96px + var(--notice-h, 0px)); }
 main { position: relative; z-index: 1; min-height: 0; flex: 1; }
 
 /* ---- Navbar (fixed wrapper) ---- */
@@ -849,6 +849,17 @@ main { position: relative; z-index: 1; min-height: 0; flex: 1; }
     border-top: 1px solid var(--border-dim); padding-top: 10px; color: var(--text-dim);
     font-size: 11px;
 }
+
+.app-notice {
+    margin: 8px 16px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    border-left: 2px solid var(--accent-yel);
+    background: rgba(251,191,36,.08);
+    color: var(--accent-yel);
+}
+.app-notice[hidden] { display: none; }
 
 /* ---- Live Feed ---- */
 .feed-stall-banner {

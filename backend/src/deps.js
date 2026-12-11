@@ -114,4 +114,4 @@ function ensureDeps() {
     console.log('[deps] dependencies up to date');
 }
 
-module.exports = { ensureDeps };
+module.exports = { ensureDeps, requiredNodeMajor };
