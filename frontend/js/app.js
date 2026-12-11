@@ -2317,9 +2317,9 @@ const App = (() => {
         if (!el) return;
         el.hidden = !data.nodeTooOld;
         if (data.nodeTooOld) {
-            el.textContent = 'This server runs Node.js ' + data.nodeVersion + ', but tdns-stats needs Node.js ' +
-                data.nodeRequired + ' or later. Its packages, including security fixes, are not being updated. ' +
-                'Upgrade Node.js (26 recommended), then restart tdns-stats.';
+            el.textContent = 'Node.js ' + data.nodeVersion + ' is too old. tdns-stats itself still updates, but the ' +
+                'libraries it runs on cannot, so they stay on old versions with known security vulnerabilities. ' +
+                'Upgrade Node.js to ' + data.nodeRequired + ' or later (26 recommended), then restart tdns-stats.';
             // The navbar is fixed, so push the page down by the notice height (margins included).
             const setOffset = () => document.documentElement.style.setProperty('--notice-h', (el.offsetHeight + 16) + 'px');
             setOffset();
