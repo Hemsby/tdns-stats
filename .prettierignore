@@ -2,4 +2,3 @@
 docs/
 config.example.yml
 docker-compose.yml
-.claude/
