@@ -3,9 +3,18 @@
 [![License](https://img.shields.io/github/license/Hemsby/tdns-stats)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/Hemsby/tdns-stats)](https://github.com/Hemsby/tdns-stats/releases/latest)
 
-A self-hosted statistics dashboard for [Technitium DNS Server](https://technitium.com/dns/) v15 and later.
+A self-hosted dashboard for [Technitium DNS Server](https://technitium.com/dns/) v15 and later, with a live map of your DNS traffic, a live query feed and statistics for one server or a whole cluster.
 
-Displays live query feeds, per-server and cluster stats, top domains/clients, performance metrics (RTT, cache hit rate), and a real-time chart, all pushed to the browser via Server-Sent Events with no page refreshes required.
+![Live Flow: every query travels from the client, through the DNS server, to the result](docs/live-flow.webp)
+
+- **Live Flow:** watch each query travel from the client, through the DNS server, to the result.
+- **Live feed:** every query as it arrives, with filters for domains, clients and results.
+- **Statistics:** counters, charts, top domains and clients, response times and cache hit rate, from the last hour to the last year.
+- **Highlights:** a plain sentence when something is unusual, such as a jump in blocked queries.
+- **Client activity:** what a single device asks for, and how much of it is blocked.
+- **Cache and block lists:** see which servers hold a domain, and which list blocks it.
+
+Everything updates by itself, without reloading the page.
 
 See the [CHANGELOG](CHANGELOG.md) for a full history of changes.
 
@@ -15,13 +24,21 @@ See the [CHANGELOG](CHANGELOG.md) for a full history of changes.
 
 ![Cluster overview (dark)](docs/dark-cluster.png)
 
-![Live feed (dark)](docs/dark-feed.png)
+![Top stats and live feed (dark)](docs/dark-feed.png)
+
+![Live Flow (dark)](docs/dark-flow.png)
+
+![Client activity (dark)](docs/dark-client.png)
 
 ### Light mode
 
 ![Cluster overview (light)](docs/light-cluster.png)
 
-![Live feed (light)](docs/light-feed.png)
+![Top stats and live feed (light)](docs/light-feed.png)
+
+![Live Flow (light)](docs/light-flow.png)
+
+![Client activity (light)](docs/light-client.png)
 
 ## Requirements
 
@@ -292,6 +309,32 @@ The check sends a real query to a DNS server (the primary when searching the who
 
 **Count lists** on the same tab reads the last hour of the blocked query log once, for all servers/cluster or the individual server chosen in the Cache & Blocked server dropdown, and the pill beside the button shows which. Each server keeps its own last result until the page is reloaded. It does not run on a timer or when the dashboard opens. Queries from 127.0.0.1 and ::1 are ignored, so the dashboard does not count its own lookups. Those lookups still appear in the log. A name on two built-in lists is counted on both. The Advanced Blocking App names only the first list, so those totals credit a single list. It sends one TXT lookup per distinct blocked name it has not resolved in the last few minutes, so a click on a busy log can send a few hundred lookups. The count covers the last hour only, reads at most the newest 20,000 blocked queries per server, and looks up at most the 1,000 most blocked names per server. When either limit applies, a note under the results says so. It requires a query log app to function.
 
+## Highlights
+
+The line at the top of the dashboard says what is unusual right now, or that nothing is. It reports a server that does not answer or has gone silent, a jump in traffic, more blocked queries than usual, failing queries and slow recursive lookups. When one client is behind most of it, the line names it, and **Show client** opens its [activity](#client-activity). A jump means at least three times the usual level and enough queries to matter, so quiet networks do not raise alarms. Usual is the rest of the last hour for traffic and response times, and the last day for blocked queries.
+
+## Client activity
+
+Move the mouse over a client in **Top Stats** or the **Live Feed** and select the activity button to see how much it asks for, how much is blocked, and its busiest and blocked domains. Apart from the last hour count, the panel covers what the page has received in the last 10 minutes. On a touch screen the button is always visible in **Top Stats**. You can also open the panel with **Show client** on **Live Flow**, or by typing a client name in the [jump box](#jump-box).
+
+The buttons at the bottom filter the live feed to that client, or follow it on **Live Flow**. Everything except the last hour count needs a query log app.
+
+## Jump box
+
+Press Ctrl+K (Cmd+K on a Mac), or the magnifier at the top, to jump to a page, server, client or domain. Choosing a client opens its activity, and choosing a domain filters the live feed. Type a full domain name to look it up in the cache.
+
+## Trend lines
+
+Each server card has a small line for the total (blue) and blocked (red) queries over the chosen time range.
+
+## Live flow
+
+The **Live Flow** page draws each query as it moves from the client, through the DNS server, to the result. Select a client, a server or a result to follow only its queries, and press Esc to clear the selection. The server tabs limit the map to one server. The full screen button suits a wall display.
+
+The map uses the entries the live feed already receives, so it adds no load on the DNS servers and needs a query log app. It runs a few seconds behind, and the counts cover the queries the page has received in the last 10 minutes. They are kept when you reload the page, but not when you close the browser tab. The eight busiest clients get their own row, with a name when Technitium has one in its top clients list. **Showing a sample** means queries arrive faster than the feed fetches them, see [Tuning the feed polling rate](#tuning-the-feed-polling-rate).
+
+A server that cannot be reached is marked **Offline**. When none of them answer, or the connection to the dashboard is lost, a message above the map says so. The last counts stay until they are 10 minutes old, and the map continues by itself when the connection is back.
+
 ## Live feed
 
 The live feed requires a query log app to be installed on each DNS server. Supported apps include:
@@ -317,7 +360,11 @@ Filters only apply to entries already in the live feed, not the entire count sho
 
 By default the backend polls every 3 seconds and asks Technitium for the 20 newest query log entries each cycle. Technitium returns only the top-N entries per request, so any queries that land faster than `pageSize / feedInterval` (about 6.7 qps with the defaults) overflow the request and are skipped that cycle.
 
-If your environment produces higher sustained rates or bursty peaks (e.g. an office first thing in the morning), increase `feed.pageSize` so the dashboard can keep up. There is no automatic tuning - raise the value if you notice entries missing from the feed, or if you see frequent `feed cursor reset` lines in the tdns-stats logs (these only appear with `debug: true`). Each Technitium query log app has a per-request cap, so profile before setting it to the maximum.
+If your environment produces higher sustained rates or bursty peaks (e.g. an office first thing in the morning), increase `feed.pageSize` so the dashboard can keep up. There is no automatic tuning, so raise the value if you notice entries missing from the feed, or if you see frequent `feed cursor reset` lines in the tdns-stats logs (these only appear with `debug: true`). Each Technitium query log app has a per-request cap, so profile before setting it to the maximum.
+
+## Installing as an app
+
+Open the dashboard on a phone, tablet or computer and choose **Install app** or **Add to Home Screen** in the browser menu. Most browsers only offer this over HTTPS, see [HTTPS](#https). It opens in its own window, but it is still the same page from your tdns-stats server, so it does not work without a connection to it.
 
 ## Themes
 

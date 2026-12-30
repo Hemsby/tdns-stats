@@ -147,7 +147,7 @@ function getConfig() {
 }
 
 const clients = new Set();
-const sessions = new Set();
+const sessions = new Map(); // token -> whether a stream was opened with it
 const SESSION_COOKIE = 'tdns-stats_session';
 const SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
@@ -406,7 +406,7 @@ function createApp(poller, updater) {
 
     app.get('/api/session', (req, res) => {
         const token = crypto.randomBytes(16).toString('hex');
-        sessions.add(token);
+        sessions.set(token, false);
         res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${signSession(token)}; HttpOnly; SameSite=Lax; Path=/`);
         log.debug('[auth] session token created:', token);
         res.json({ ok: true });
@@ -429,23 +429,26 @@ function createApp(poller, updater) {
         // Tell the browser to wait 5s before retrying if the connection is lost.
         res.write('retry: 5000\n\n');
 
-        res.sessionToken = sessionToken;
+        sessions.set(sessionToken, true);
 
         let ping = null;
         const cleanup = () => {
-            const removed = clients.delete(res);
-            if (removed) {
-                if (clients.size === 0) poller.pause();
-                broadcastViewerCount();
-            }
-            if (res.sessionToken) {
-                sessions.delete(res.sessionToken);
-                log.debug('[auth] session token removed:', res.sessionToken);
-                res.sessionToken = null;
-            }
             clearInterval(ping);
             ping = null;
+            if (!clients.delete(res)) return;
+            if (clients.size === 0) {
+                poller.pause();
+                // The tabs of one browser share a cookie, so the sessions end with the last
+                // page. One without a stream belongs to a page that is just loading.
+                for (const [token, used] of sessions) {
+                    if (used) sessions.delete(token);
+                }
+            }
+            broadcastViewerCount();
         };
+
+        // Before the first poll is waited for, or a page that closes meanwhile goes unnoticed.
+        res.on('close', cleanup);
 
         res.on('error', err => {
             console.warn('[stream] response error:', err.message);
@@ -486,6 +489,7 @@ function createApp(poller, updater) {
         } catch (err) {
             console.error('[stream] initial write failed:', err.message);
             cleanup();
+            return;
         }
 
         ping = setInterval(() => {
@@ -495,8 +499,6 @@ function createApp(poller, updater) {
                 cleanup();
             }
         }, 20000);
-
-        req.on('close', cleanup);
     });
 
     app.get('/api/config', (req, res) => {
@@ -509,6 +511,8 @@ function createApp(poller, updater) {
         });
         res.json({
             maxEntries: cfg.feed?.maxEntries || 200,
+            feedInterval: cfg.poll?.feedInterval || 3,
+            feedPageSize: cfg.feed?.pageSize || 20,
             serverColors,
             cacheMaxEntries,
         });
@@ -534,7 +538,8 @@ function createApp(poller, updater) {
             return res.status(400).json({ error: 'Domain cannot start or end with a dot' });
         if (rawDomain.includes('..')) return res.status(400).json({ error: 'Domain cannot contain consecutive dots' });
         if (rawDomain.length > 253) return res.status(400).json({ error: 'Domain too long (max 253 characters)' });
-        if (!/^[a-z0-9]([a-z0-9\-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9\-]*[a-z0-9])?)+$/.test(domain))
+        // Service names such as _dmarc.example.com start with an underscore.
+        if (!/^[a-z0-9_]([a-z0-9_\-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_\-]*[a-z0-9_])?)+$/.test(domain))
             return res.status(400).json({ error: 'Invalid domain format' });
         if (domain.split('.').some(label => label.length > 63))
             return res.status(400).json({ error: 'Domain label too long (max 63 characters)' });

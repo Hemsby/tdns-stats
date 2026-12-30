@@ -25,8 +25,12 @@ node --test backend/tests/deps.test.js
 node --test frontend/tests/app.test.js
 node --test frontend/tests/blocklists.test.js
 node --test frontend/tests/charts.test.js
+node --test frontend/tests/counters.test.js
 node --test frontend/tests/feed.test.js
+node --test frontend/tests/flow-data.test.js
 node --test frontend/tests/helpers.test.js
+node --test frontend/tests/highlights.test.js
+node --test frontend/tests/palette.test.js
 node --test frontend/tests/selection.test.js
 ```
 
@@ -55,6 +59,10 @@ Every test file covers one source file, and its name says which:
 | `frontend/tests/blocklists.test.js` | `frontend/js/blocklists.js` |
 | `frontend/tests/charts.test.js` | `frontend/js/charts.js` |
 | `frontend/tests/feed.test.js` | `frontend/js/feed.js` |
+| `frontend/tests/counters.test.js` | `frontend/js/counters.js` |
+| `frontend/tests/flow-data.test.js` | `frontend/js/flow-data.js` |
+| `frontend/tests/highlights.test.js` | `frontend/js/highlights.js` |
+| `frontend/tests/palette.test.js` | `frontend/js/palette.js` |
 | `frontend/tests/helpers.test.js` | `frontend/js/helpers.js` |
 | `frontend/tests/selection.test.js` | `frontend/js/selection.js` |
 
@@ -158,7 +166,8 @@ and data is shaped the way a real Technitium server shapes it:
   response type and an rcode, and answered ones a round trip time;
 - **cache** holds names the node answered for, with records it kept for them,
   and `/api/cache/list` answers with records of the name that was asked for
-  and zones under it, the way a real server does;- **a blocked name** answers with the block list that blocked it, in
+  and zones under it, the way a real server does;
+- **a blocked name** answers with the block list that blocked it, in
   `extraText` and as a TXT record, and a clean name answers with a record.
 
 Every node has a **profile** of its own, drawn from the seed: how much
@@ -256,21 +265,21 @@ Seams that exist today:
 
 | Seam | How to use it |
 | --- | --- |
-| `technitium.js` - `HTTP client | `__setFetch(fn)` swaps the transport |
-| `technitium.js` - `caches | `__resetState()` clears them between tests |
-| `blocklists.js` - `caches | `__resetState()` clears them between tests |
-| `server.js` - `config | `setConfig(cfg)` injects a config instead of reading the file |
-| `server.js` - `app | `createApp(poller, updater)` builds the routes without a listener |
-| `server.js` - `HTTP client | `__setFetch(fn)` swaps the transport, so the update check can be answered without a network |
-| `poller.js` - `Technitium module | fourth constructor argument replaces it |
-| `updater.js` - `shell | second constructor argument replaces `execAsync` |
-| `updater.js` - `filesystem | third constructor argument replaces `fs.existsSync`, so the answer does not depend on the machine a test runs on |
-| `feed.js` - `rows | `filterEntries(server, filters)` returns them without a DOM |
-| `selection.js` - `selection | `applyValue(...)` and `clearAll()` change it without a DOM |
-| `selection.js` - `decisions | `rangeSelection(...)`, `nextFocusIndex(...)` and `countSelected(...)` say what a click, a key press or a count does |
-| `charts.js` - `labels | `formatLabels(labels, fmt, tzOffset)` formats them without a DOM |
-| `charts.js` - `decisions | `allowedDatasets(mode)` and `rttForLabels(labels, series)` say which counters a view shows and where RTT lands |
-| `app.js` - `decisions | `serverNamesOf(...)`, `isClusterState(...)`, `defaultTabFor(...)`, `isAggregateTab(...)`, `effectiveTopServer(...)`, `queryLogStatusOf(...)`, `rangeCacheKey(...)` and `viewerCount(...)` say what a message means without a DOM |
+| `technitium.js`, HTTP client | `__setFetch(fn)` swaps the transport |
+| `technitium.js`, caches | `__resetState()` clears them between tests |
+| `blocklists.js`, caches | `__resetState()` clears them between tests |
+| `server.js`, config | `setConfig(cfg)` injects a config instead of reading the file |
+| `server.js`, app | `createApp(poller, updater)` builds the routes without a listener |
+| `server.js`, HTTP client | `__setFetch(fn)` swaps the transport, so the update check can be answered without a network |
+| `poller.js`, Technitium module | fourth constructor argument replaces it |
+| `updater.js`, shell | second constructor argument replaces `execAsync` |
+| `updater.js`, filesystem | third constructor argument replaces `fs.existsSync`, so the answer does not depend on the machine a test runs on |
+| `feed.js`, rows | `filterEntries(server, filters)` returns them without a DOM |
+| `selection.js`, selection | `applyValue(...)` and `clearAll()` change it without a DOM |
+| `selection.js`, decisions | `rangeSelection(...)`, `nextFocusIndex(...)` and `countSelected(...)` say what a click, a key press or a count does |
+| `charts.js`, labels | `formatLabels(labels, fmt, tzOffset)` formats them without a DOM |
+| `charts.js`, decisions | `allowedDatasets(mode)` and `rttForLabels(labels, series)` say which counters a view shows and where RTT lands |
+| `app.js`, decisions | `serverNamesOf(...)`, `isClusterState(...)`, `defaultTabFor(...)`, `isAggregateTab(...)`, `effectiveTopServer(...)`, `queryLogStatusOf(...)`, `rangeCacheKey(...)` and `viewerCount(...)` say what a message means without a DOM |
 
 ## How to name a test
 

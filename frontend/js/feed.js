@@ -8,7 +8,7 @@
  */
 
 import { Log } from './log.js';
-import { escapeHtml, normalizeDomain, normalizeClient } from './helpers.js';
+import { escapeHtml, normalizeDomain, normalizeClient, CLIENT_ICON } from './helpers.js';
 import { Selection } from './selection.js';
 
 const Feed = (() => {
@@ -25,6 +25,7 @@ const Feed = (() => {
     let serverStatus = {}; // serverName -> { queryLogsApp: string|null, queryLogsAppName: string|null }
     // Created on first use so this module can be imported outside a browser.
     let textCtx = null;
+    let openClient = () => {};
     function getTextCtx() {
         if (!textCtx) {
             textCtx = document.createElement('canvas').getContext('2d');
@@ -34,6 +35,11 @@ const Feed = (() => {
     }
 
     // ---- Feed setup ------------------------------------------------------------------
+    /** What the button on a client address does. */
+    function onOpenClient(handler) {
+        openClient = handler;
+    }
+
     function init(maxEntries) {
         if (maxEntries > 0) MAX_ENTRIES = maxEntries;
     }
@@ -47,6 +53,11 @@ const Feed = (() => {
         list.dataset.ready = 'true';
         list.addEventListener('click', e => {
             if (Selection.isClickSuppressed()) return;
+            const button = e.target.closest('.feed-client-open');
+            if (button) {
+                openClient(button.dataset.client);
+                return;
+            }
             const cell = e.target.closest('.feed-domain, .feed-client');
             if (!cell || !cell.dataset.filterKind) return;
 
@@ -91,6 +102,11 @@ const Feed = (() => {
         return '<div class="no-data">Waiting for query data...</div>';
     }
 
+    /** What to show when no server has sent a single row. */
+    function emptyMessage() {
+        return noDataMessage('all', false);
+    }
+
     function setColors(map) {
         colorMap = map;
         const list = document.getElementById('feedList');
@@ -99,6 +115,7 @@ const Feed = (() => {
     }
 
     // ---- Feed rows -------------------------------------------------------------------
+    /** Takes the rows of one feed message and returns the ones that were new. */
     function add(serverName, newEntries, cursorReset) {
         if (cursorReset) {
             Log.debug(`[feed] ${serverName}: feed cursor reset`);
@@ -123,7 +140,7 @@ const Feed = (() => {
             seen.add(id);
             deduped.push({ ...e, _server: serverName, _time: new Date(e.timestamp).getTime() });
         }
-        if (deduped.length === 0) return;
+        if (deduped.length === 0) return deduped;
 
         // Merge new entries into the sorted array in O(n + m) instead of O(n × m).
         // Both `entries` and `deduped` are sorted by _time descending. Sort deduped
@@ -156,6 +173,7 @@ const Feed = (() => {
             const sSet = seenByServer[s];
             if (sSet) sSet.delete(s + ':' + merged[k].timestamp + '|' + merged[k].rowNumber);
         }
+        return deduped;
     }
 
     // Debounce: batch rapid feed updates from multiple servers into one render.
@@ -265,7 +283,7 @@ const Feed = (() => {
             const domainSelected = filters.domains.has(domainValue) || filters.blocked.has(domainValue);
             const clientSelected = filters.clients.has(clientValue);
 
-            row.innerHTML = `<span class="feed-time">${escapeHtml(ts)}</span><span class="feed-server${serverClass}" title="${escapeHtml(e._server)}">${escapeHtml(srvName)}</span><span class="feed-client" data-filter-kind="clients" data-filter-value="${escapeHtml(clientValue)}" title="${escapeHtml(e.clientIpAddress + ' - ' + (clientSelected ? 'Click to remove filter' : 'Click to filter'))}">${escapeHtml(e.clientIpAddress)}</span><span class="feed-proto">${escapeHtml(e.protocol || '')}</span><span class="feed-qtype">${escapeHtml(e.qtype || '')}</span><span class="feed-domain" data-filter-kind="${domainKind}" data-filter-value="${escapeHtml(domainValue)}" title="${escapeHtml(e.qname + ' - ' + (domainSelected ? 'Click to remove filter' : 'Click to filter'))}">${escapeHtml(e.qname)}</span><span class="feed-latency-type"><span class="feed-latency ${latencyClass}">${escapeHtml(rtt)}</span><span class="feed-type ${badgeClass}">${escapeHtml(badgeText)}</span></span>`;
+            row.innerHTML = `<span class="feed-time">${escapeHtml(ts)}</span><span class="feed-server${serverClass}" title="${escapeHtml(e._server)}">${escapeHtml(srvName)}</span><span class="feed-client" data-filter-kind="clients" data-filter-value="${escapeHtml(clientValue)}" title="${escapeHtml(e.clientIpAddress + ' - ' + (clientSelected ? 'Click to remove filter' : 'Click to filter'))}">${escapeHtml(e.clientIpAddress)}<button class="feed-client-open" type="button" tabindex="-1" data-client="${escapeHtml(clientValue)}" title="Show the activity of ${escapeHtml(e.clientIpAddress)}">${CLIENT_ICON}</button></span><span class="feed-proto">${escapeHtml(e.protocol || '')}</span><span class="feed-qtype">${escapeHtml(e.qtype || '')}</span><span class="feed-domain" data-filter-kind="${domainKind}" data-filter-value="${escapeHtml(domainValue)}" title="${escapeHtml(e.qname + ' - ' + (domainSelected ? 'Click to remove filter' : 'Click to filter'))}">${escapeHtml(e.qname)}</span><span class="feed-latency-type"><span class="feed-latency ${latencyClass}">${escapeHtml(rtt)}</span><span class="feed-type ${badgeClass}">${escapeHtml(badgeText)}</span></span>`;
 
             frag.appendChild(row);
         }
@@ -318,10 +336,12 @@ const Feed = (() => {
 
     return {
         init,
+        onOpenClient,
         add,
         scheduleRender,
         render,
         filterEntries,
+        emptyMessage,
         setColors,
         setPaused,
         setServerDisplayMap,

@@ -111,6 +111,8 @@ test.describe('backend/src/server.js', () => {
             assert.equal(res.body.serverColors.ns1, 'blue');
             assert.equal(res.body.serverColors.ns2, 'green');
             assert.equal(res.body.maxEntries, 200);
+            assert.equal(res.body.feedInterval, 3);
+            assert.equal(res.body.feedPageSize, 20);
         });
 
         test.it('keeps the colour a server was given', async t => {
@@ -708,6 +710,46 @@ test.describe('backend/src/server.js', () => {
             const res = await api.get('/api/stream');
 
             assert.equal(res.status, 401);
+        });
+    });
+
+    test.describe('closing a page', () => {
+        test.it('leaves the other pages of the browser signed in until the last one closes', async t => {
+            const { app } = makeApp();
+            const api = await listen(app);
+            t.after(() => api.close());
+
+            const first = await openStream(api.port, await api.cookie());
+            // The browser keeps one cookie, so the first page now sends the one of the second.
+            const cookie = await api.cookie();
+            const second = await openStream(api.port, cookie);
+
+            second.req.destroy();
+            await settle();
+            assert.equal((await api.get('/api/watch-server', { cookie })).status, 200);
+
+            const loading = await api.cookie();
+            first.req.destroy();
+            await settle();
+            assert.equal((await api.get('/api/watch-server', { cookie })).status, 401);
+            assert.equal((await api.get('/api/watch-server', { cookie: loading })).status, 200);
+        });
+
+        test.it('pauses the poller when it happens during the first poll', async t => {
+            let finishPoll;
+            const { app, calls } = makeApp({ firstPoll: new Promise(resolve => (finishPoll = resolve)) });
+            const api = await listen(app);
+            t.after(() => api.close());
+
+            const stream = await openStream(api.port, await api.cookie());
+            await settle();
+            stream.req.destroy();
+            await settle();
+            assert.ok(calls.includes('pause'));
+
+            finishPoll();
+            await settle();
+            assert.ok(!calls.includes('refreshRangeData'));
         });
     });
 });

@@ -167,7 +167,7 @@ const Blocklists = (() => {
         content.dataset.ready = 'true';
         content.addEventListener('click', e => {
             const btn = e.target.closest('.top-row-action');
-            if (!btn) return;
+            if (!btn || btn.dataset.kind === 'client') return;
             e.preventDefault();
             e.stopPropagation();
             const row = btn.closest('.top-row');

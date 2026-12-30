@@ -12,6 +12,11 @@ import { Feed } from './feed.js';
 import { Selection } from './selection.js';
 import { Charts } from './charts.js';
 import { Blocklists } from './blocklists.js';
+import { FlowMap } from './flowmap.js';
+import { Spotlight } from './spotlight.js';
+import { Palette } from './palette.js';
+import { Counters } from './counters.js';
+import { highlights, seriesOf } from './highlights.js';
 import {
     escapeHtml,
     formatNumber,
@@ -22,6 +27,8 @@ import {
     safeUrl,
     normalizeClient,
     normalizeDomain,
+    sparkPath,
+    CLIENT_ICON,
     CLUSTER_KEY,
     FOLLOW_CHART_KEY,
 } from './helpers.js';
@@ -308,6 +315,7 @@ const App = (() => {
                 const fp = document.getElementById('feedPanel');
                 if (fp) fp.dataset.tabType = state.feedServer === 'all' ? 'aggregate' : 'single';
                 buildServerUI();
+                FlowMap.setScope(isAggregateTab(state.activeTab) ? null : state.activeTab);
                 renderPerfCards(); // Show the placeholders immediately on the first server discovery.
 
                 // Populate the chart and top list data immediately, without waiting for the first poll.
@@ -316,6 +324,8 @@ const App = (() => {
                 refreshTopLists();
             }
 
+            updateFlowServers();
+            renderHighlights();
             renderClusterCards();
             renderServerIndicators();
             updateLastUpdated();
@@ -326,10 +336,11 @@ const App = (() => {
         } else if (msg.type === 'feed') {
             state.lastFeedEvent = Date.now();
             setFeedStall(false);
-            Feed.add(msg.server, msg.data, !!msg.cursorReset);
+            FlowMap.add(msg.server, Feed.add(msg.server, msg.data, !!msg.cursorReset), !!msg.cursorReset);
             Feed.scheduleRender(state.feedServer, state.feedFilters);
         } else if (msg.type === 'top') {
             state.top[msg.server] = msg.data;
+            FlowMap.addClientNames(msg.data.clients);
             const effectiveTop = effectiveTopServer(state.topServer, state.chartServer);
             if (msg.server === effectiveTop && state.timeRange === 'LastHour') renderTopLists();
         } else if (msg.type === 'perf') {
@@ -352,6 +363,7 @@ const App = (() => {
         } else if (msg.type === 'range-dashboard') {
             const key = rangeCacheKey(msg.server, msg.range);
             state.rangeCache[key] = msg.data;
+            if (msg.range === 'LastDay') renderHighlights();
             if (state.timeRange === msg.range && state.chartServer === msg.server) {
                 hideRangeLoading();
                 const data = msg.data;
@@ -362,6 +374,7 @@ const App = (() => {
                 renderClusterCards();
             }
         } else if (msg.type === 'range-top') {
+            FlowMap.addClientNames(msg.data.clients);
             const prefix = rangeCacheKey(msg.server, msg.range) + ':';
             state.rangeCache[prefix + 'TopDomains'] = { topDomains: msg.data.domains || [] };
             state.rangeCache[prefix + 'TopBlockedDomains'] = { topBlockedDomains: msg.data.blocked || [] };
@@ -575,10 +588,12 @@ const App = (() => {
         if (feedPanel) {
             feedPanel.dataset.tabType = state.feedServer === 'all' ? 'aggregate' : 'single';
         }
+        FlowMap.setScope(isAggregateTab(key) ? null : key);
         updateServerDisplay();
         toggleServerSelects();
         syncSelects();
         loadAndApplyFeedFilters();
+        renderHighlights();
         renderClusterCards();
         watchServer(state.chartServer);
         refreshChart();
@@ -1087,6 +1102,7 @@ const App = (() => {
             container.appendChild(buildServerCard(state.activeTab, state.nodes[state.activeTab]));
             container.appendChild(buildPerfCard(state.activeTab, state.perf[state.activeTab] || null));
         }
+        Counters.update();
     }
 
     function renderClusterView(container) {
@@ -1130,8 +1146,8 @@ const App = (() => {
             st = cached.stats || {};
         }
 
-        const stats = cardStats(st);
-        card.innerHTML = `${header}${role}<div class="server-stats-grid">${stats.grid}</div>${cardFooter(stats.pct)}`;
+        const stats = cardStats(st, CLUSTER_KEY);
+        card.innerHTML = `${header}${role}<div class="server-stats-grid">${stats.grid}</div>${cardTrend(CLUSTER_KEY)}${cardFooter(stats.pct)}`;
         return card;
     }
 
@@ -1185,8 +1201,8 @@ const App = (() => {
         const badgeClass = role === 'Primary' ? 'primary' : role === 'Secondary' ? 'secondary' : 'standalone';
         const roleBadge = role ? `<span class="node-badge ${badgeClass}">${escapeHtml(role)}</span>` : '';
 
-        const stats = cardStats(st);
-        card.innerHTML = `${cardHeader(node.dnsServerDomain || name, 'v' + escapeHtml(node.version))}${roleBadge ? `<div class="server-card-role">${roleBadge}</div>` : ''}<div class="server-stats-grid">${stats.grid}</div>${cardFooter(stats.pct)}`;
+        const stats = cardStats(st, name);
+        card.innerHTML = `${cardHeader(node.dnsServerDomain || name, 'v' + escapeHtml(node.version))}${roleBadge ? `<div class="server-card-role">${roleBadge}</div>` : ''}<div class="server-stats-grid">${stats.grid}</div>${cardTrend(name)}${cardFooter(stats.pct)}`;
         return card;
     }
 
@@ -1199,25 +1215,42 @@ const App = (() => {
         return `<div class="server-card-header"><span class="server-card-name">${escapeHtml(name)}</span><span class="card-badge"${badgeStyle ? ` style="${badgeStyle}"` : ''}>${badge}</span></div>`;
     }
 
-    function cardStats(st) {
+    function cardStats(st, server) {
+        // The range is part of the key, so choosing another range does not count from the old one.
+        const count = (label, value, color) => {
+            const key = escapeHtml([server, state.timeRange, label].join('|'));
+            return `<div class="stat-mini"><span class="stat-mini-label">${label}</span><span class="stat-mini-value ${color}" data-count-key="${key}" data-count="${Number(value) || 0}">${escapeHtml(formatNumber(value || 0))}</span></div>`;
+        };
         const total = st.totalQueries || 0;
         const blocked = st.totalBlocked || 0;
         return {
             pct: total > 0 ? Math.round((blocked / total) * 100) : 0,
             grid: [
-                statMini('Total', formatNumber(total), 'blue'),
-                statMini('No Error', formatNumber(st.totalNoError || 0), 'green'),
-                statMini('Failures', formatNumber(st.totalServerFailure || 0), 'red'),
-                statMini('NXDOMAIN', formatNumber(st.totalNxDomain || 0), 'ora'),
-                statMini('Refused', formatNumber(st.totalRefused || 0), 'slate'),
-                statMini('Authoritative', formatNumber(st.totalAuthoritative || 0), 'yel'),
-                statMini('Recursive', formatNumber(st.totalRecursive || 0), 'pur'),
-                statMini('Cached', formatNumber(st.totalCached || 0), 'teal'),
-                statMini('Blocked', formatNumber(blocked), 'red'),
-                statMini('Dropped', formatNumber(st.totalDropped || 0), 'slate'),
-                statMini('Clients', formatNumber(st.totalClients || 0), 'pur'),
+                count('Total', total, 'blue'),
+                count('No Error', st.totalNoError, 'green'),
+                count('Failures', st.totalServerFailure, 'red'),
+                count('NXDOMAIN', st.totalNxDomain, 'ora'),
+                count('Refused', st.totalRefused, 'slate'),
+                count('Authoritative', st.totalAuthoritative, 'yel'),
+                count('Recursive', st.totalRecursive, 'pur'),
+                count('Cached', st.totalCached, 'teal'),
+                count('Blocked', blocked, 'red'),
+                count('Dropped', st.totalDropped, 'slate'),
+                count('Clients', st.totalClients, 'pur'),
             ].join(''),
         };
+    }
+
+    /** A small line of the total and the blocked queries over the chosen range. */
+    function cardTrend(server) {
+        const source =
+            state.timeRange === 'LastHour' ? state.nodes[server]?.stats : state.rangeCache[rangeCacheKey(server, state.timeRange)];
+        const total = seriesOf(source?.mainChartData, 'Total');
+        const max = Math.max(0, ...total);
+        const line = sparkPath(total, max, 300, 26);
+        if (!line) return '';
+        const blocked = sparkPath(seriesOf(source.mainChartData, 'Blocked'), max, 300, 26);
+        return `<svg class="card-trend" viewBox="0 -1 300 28" preserveAspectRatio="none" role="img" aria-label="Total and blocked queries over time"><path class="card-trend-area" d="${line}L300 26L0 26Z"/><path class="card-trend-total" d="${line}"/><path class="card-trend-blocked" d="${blocked}"/></svg>`;
     }
 
     function cardFooter(pct) {
@@ -1226,6 +1259,133 @@ const App = (() => {
 
     function statMini(label, value, colorClass) {
         return `<div class="stat-mini"><span class="stat-mini-label">${escapeHtml(label)}</span><span class="stat-mini-value ${colorClass}">${escapeHtml(value)}</span></div>`;
+    }
+
+    // ---- Highlights ------------------------------------------------------------------
+    function renderHighlights() {
+        const el = document.getElementById('highlights');
+        if (!el) return;
+        const short = getServerDisplayMap();
+        const view = (key, label) => ({
+            label,
+            offline: !!state.nodes[key]?.error,
+            stats: state.nodes[key]?.stats?.stats,
+            hour: state.nodes[key]?.stats?.mainChartData,
+            day: state.rangeCache[rangeCacheKey(key, 'LastDay')]?.mainChartData,
+            rtt: state.rttSeries[key],
+        });
+        const single = !isAggregateTab(state.activeTab);
+        const names = single ? [state.activeTab] : state.serverNames;
+        const lines = highlights({
+            servers: names.filter(name => state.nodes[name]).map(name => view(name, short[name] || name)),
+            overall: state.activeTab === CLUSTER_KEY && state.nodes[CLUSTER_KEY]?.stats ? view(CLUSTER_KEY, 'The cluster') : null,
+            queries: FlowMap.queries().filter(q => !single || q.server === state.activeTab),
+            nameOf: FlowMap.nameOf,
+        });
+        el.hidden = lines.length === 0;
+        const html = lines
+            .map(
+                l =>
+                    `<div class="highlight ${l.level}"><span class="highlight-dot"></span><span>${escapeHtml(l.text)}</span>${l.client ? `<button class="feed-selection-clear" type="button" data-client="${escapeHtml(l.client)}">Show client</button>` : ''}</div>`,
+            )
+            .join('');
+        // Left alone while nothing changed, so a button keeps the focus.
+        if (el.dataset.html !== html) {
+            el.dataset.html = html;
+            el.innerHTML = html;
+        }
+    }
+
+    // ---- Clients and the jump box ----------------------------------------------------
+    /** The queries of a client in the last hour, when it is in the Top Clients list. */
+    function lastHourOf(client) {
+        const keys = isAggregateTab(state.activeTab) ? (state.isCluster ? [CLUSTER_KEY] : state.serverNames) : [state.activeTab];
+        const rows = keys.map(key => state.top[key]?.clients?.find(c => normalizeClient(c.name) === client)).filter(Boolean);
+        return rows.length ? rows.reduce((total, row) => total + row.hits, 0) : null;
+    }
+
+    function filterFeed(tab, value) {
+        setMainTab('dashboard');
+        if (!Selection.getFilters()[tab].has(value)) Selection.applyValue(tab, value, { toggle: false });
+        document.getElementById('feedPanel').scrollIntoView({ block: 'center' });
+    }
+
+    function lookUpDomain(domain) {
+        setMainTab('other-stats');
+        document.getElementById('domainSearchInput').value = domain;
+        searchDomainCache();
+    }
+
+    function initClientTools() {
+        Spotlight.init({
+            queries: FlowMap.queries,
+            nameOf: FlowMap.nameOf,
+            lastHour: lastHourOf,
+            filterFeed: client => filterFeed('clients', client),
+            follow: client => {
+                setMainTab('flow');
+                FlowMap.follow(client);
+            },
+        });
+        Feed.onOpenClient(Spotlight.open);
+        document.getElementById('highlights').addEventListener('click', e => {
+            const btn = e.target.closest('[data-client]');
+            if (btn) Spotlight.open(btn.dataset.client);
+        });
+        document.getElementById('topContent').addEventListener('click', e => {
+            const btn = e.target.closest('.top-row-action');
+            if (btn?.dataset.kind === 'client') Spotlight.open(normalizeClient(btn.dataset.name));
+        });
+        Palette.init({ items: paletteItems, lookUp: lookUpDomain });
+    }
+
+    function paletteItems() {
+        const page = (label, tab) => ({ kind: 'Page', label, always: true, run: () => setMainTab(tab) });
+        const items = [page('Dashboard', 'dashboard'), page('Live Flow', 'flow'), page('Cache & Blocked', 'other-stats')];
+
+        const views = [{ key: state.isCluster ? CLUSTER_KEY : 'all', label: state.isCluster ? 'Cluster' : 'All Servers' }];
+        for (const name of state.serverNames) views.push({ key: name, label: name });
+        for (const { key, label } of views) {
+            items.push({
+                kind: 'Server',
+                label,
+                always: true,
+                run: () => {
+                    // The server tabs work on the dashboard and on the map.
+                    if (!document.getElementById('cacheBlockedView').hidden) setMainTab('dashboard');
+                    setActiveTab(key);
+                },
+            });
+        }
+
+        const clients = new Set();
+        const domains = new Set();
+        for (const top of Object.values(state.top)) {
+            for (const c of top.clients || []) clients.add(normalizeClient(c.name));
+            for (const d of [...(top.domains || []), ...(top.blocked || [])]) domains.add(normalizeDomain(d.name));
+        }
+        for (const q of FlowMap.queries()) {
+            clients.add(q.client);
+            domains.add(normalizeDomain(q.qname));
+        }
+        for (const client of clients) {
+            const name = FlowMap.nameOf(client);
+            items.push({ kind: 'Client', label: name, sub: name === client ? '' : client, run: () => Spotlight.open(client) });
+        }
+        for (const domain of domains) {
+            if (domain) items.push({ kind: 'Domain', label: domain, run: () => filterFeed('domains', domain) });
+        }
+        for (const theme of ['dark', 'light', 'system']) {
+            items.push({
+                kind: 'Theme',
+                label: `Use the ${theme} theme`,
+                run: () => {
+                    TdnsTheme.save(theme);
+                    applyTheme(theme);
+                },
+            });
+        }
+        return items;
     }
 
     // ---- Server display name map -----------------------------------------------------
@@ -1254,6 +1414,18 @@ const App = (() => {
     function updateServerDisplay() {
         const map = getServerDisplayMap();
         Feed.setServerDisplayMap(map);
+    }
+
+    function updateFlowServers() {
+        const names = getServerDisplayMap();
+        FlowMap.setServers(
+            state.serverNames.map(name => ({
+                id: name,
+                label: names[name] || name,
+                color: serverColor(name) || 'blue',
+                offline: !!state.nodes[name]?.error,
+            })),
+        );
     }
 
     // ---- Server indicators -----------------------------------------------------------
@@ -1511,18 +1683,22 @@ const App = (() => {
         const hitsText = formatNumber(item.hits);
         if (hits.textContent !== hitsText) hits.textContent = hitsText;
 
+        const action = state.topTab === 'blocked' ? 'blocklist' : state.topTab === 'clients' ? 'client' : null;
         let btn = row.querySelector('.top-row-action');
-        if (state.topTab === 'blocked') {
+        if (action) {
             if (!btn) {
                 btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'top-row-action';
-                btn.innerHTML = TOP_BLOCKLIST_ICON;
                 row.insertBefore(btn, hits);
+            }
+            if (btn.dataset.kind !== action) {
+                btn.dataset.kind = action;
+                btn.innerHTML = action === 'client' ? CLIENT_ICON : TOP_BLOCKLIST_ICON;
             }
             row.classList.add('top-row-actionable');
             if (btn.dataset.name !== item.name) btn.dataset.name = item.name;
-            const label = 'Show blocklist(s) for ' + item.name;
+            const label = (action === 'client' ? 'Show the activity of ' : 'Show blocklist(s) for ') + item.name;
             if (btn.title !== label) btn.title = label;
             if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
         } else {
@@ -1707,6 +1883,7 @@ const App = (() => {
     }
 
     function setConnDot(cls) {
+        FlowMap.setConnected(cls !== 'error');
         const dot = document.getElementById('connIndicator')?.querySelector('.conn-dot');
         if (dot) dot.className = 'conn-dot ' + cls;
     }
@@ -1732,6 +1909,7 @@ const App = (() => {
         // The chart colours come from the stylesheet, so they follow the theme
         // only when they are resolved again.
         Charts.applyThemeColors();
+        FlowMap.applyThemeColors();
     }
 
     function initTheme() {
@@ -1773,26 +1951,25 @@ const App = (() => {
         });
     }
 
-    // ---- Main page tabs (Dashboard / Cache & Blocked) --------------------------------
+    // ---- Main page tabs (Dashboard / Live Flow / Cache & Blocked) --------------------
+    function setMainTab(tab) {
+        const views = {
+            dashboard: document.getElementById('dashboardView'),
+            flow: document.getElementById('flowView'),
+            'other-stats': document.getElementById('cacheBlockedView'),
+        };
+        if (!views[tab]) tab = 'dashboard';
+        for (const [name, view] of Object.entries(views)) view.hidden = name !== tab;
+        FlowMap.setActive(tab === 'flow');
+        document.querySelectorAll('.main-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        localStorage.setItem('tdns-main-tab', tab);
+    }
+
     function initMainTabs() {
-        const btns = document.querySelectorAll('.main-tab-btn');
-        const dashView = document.getElementById('dashboardView');
-        const cacheBlockedView = document.getElementById('cacheBlockedView');
-
-        function setMainTab(tab) {
-            const isDash = tab === 'dashboard';
-            dashView.hidden = !isDash;
-            cacheBlockedView.hidden = isDash;
-            btns.forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-            localStorage.setItem('tdns-main-tab', tab);
-        }
-
-        btns.forEach(btn => {
+        document.querySelectorAll('.main-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => setMainTab(btn.dataset.tab));
         });
-
-        const saved = localStorage.getItem('tdns-main-tab') || 'dashboard';
-        setMainTab(saved);
+        setMainTab(localStorage.getItem('tdns-main-tab') || 'dashboard');
     }
 
     // ---- Chart persistence -----------------------------------------------------------
@@ -2108,6 +2285,8 @@ const App = (() => {
         const tr = document.getElementById('timeRangeSelect');
         if (tr) state.timeRange = tr.value;
         initTheme();
+        FlowMap.init({ emptyMessage: Feed.emptyMessage, openClient: Spotlight.open });
+        initClientTools();
         initMainTabs();
         fetchVersion();
         updateChartHeading();
@@ -2132,6 +2311,7 @@ const App = (() => {
                 if (cfg.serverColors && typeof cfg.serverColors === 'object') state.serverColorMap = cfg.serverColors;
                 if (cfg.cacheMaxEntries && typeof cfg.cacheMaxEntries === 'object') state.cacheMaxEntries = cfg.cacheMaxEntries;
                 Feed.init(cfg.maxEntries);
+                FlowMap.configure(cfg);
             })
             .catch(() => {})
             .finally(() => connect());

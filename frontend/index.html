@@ -21,6 +21,10 @@
             type="image/svg+xml"
             href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='4'/><line x1='12' y1='2' x2='12' y2='6'/><line x1='12' y1='18' x2='12' y2='22'/><line x1='2' y1='12' x2='6' y2='12'/><line x1='18' y1='12' x2='22' y2='12'/></svg>"
         />
+        <link rel="apple-touch-icon" href="icons/icon-180.png" />
+        <link rel="manifest" href="manifest.webmanifest" />
+        <meta name="theme-color" content="#0b1222" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
         <link rel="stylesheet" href="css/style.css" />
         <!-- Sets the theme before the first paint; see js/theme.js. -->
         <script src="js/theme.js"></script>
@@ -56,6 +60,23 @@
                             <rect x="3" y="16" width="7" height="5" />
                         </svg>
                         <span class="main-tab-label">Dashboard</span>
+                    </button>
+                    <button class="main-tab-btn" data-tab="flow">
+                        <svg
+                            class="main-tab-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            width="14"
+                            height="14"
+                        >
+                            <circle cx="5" cy="5" r="2" />
+                            <circle cx="5" cy="19" r="2" />
+                            <circle cx="19" cy="12" r="2" />
+                            <path d="M7 5c6 0 4 7 10 7M7 19c6 0 4-7 10-7" />
+                        </svg>
+                        <span class="main-tab-label">Live Flow</span>
                     </button>
                     <button class="main-tab-btn" data-tab="other-stats">
                         <svg
@@ -99,6 +120,20 @@
                         </button>
                         <span class="update-status" id="updateStatus" hidden></span>
                     </div>
+                    <button class="theme-trigger" id="paletteBtn" title="Jump to a page, server, client or domain (Ctrl+K)">
+                        <svg
+                            viewBox="0 0 16 16"
+                            width="13"
+                            height="13"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                        >
+                            <circle cx="7" cy="7" r="4.5" />
+                            <path d="M10.5 10.5L14 14" />
+                        </svg>
+                    </button>
                     <div class="theme-switcher" id="themeSwitcher">
                         <button class="theme-trigger" id="themeTrigger" title="Change theme">
                             <!-- The icon is updated by JS to match the active theme. -->
@@ -161,6 +196,7 @@
 
         <div id="dashboardView">
             <main class="content">
+                <section class="highlights card" id="highlights" aria-label="Highlights" hidden></section>
                 <section class="cluster-cards" id="clusterCards"></section>
 
                 <section class="cluster-cards" id="perfCards"></section>
@@ -262,6 +298,52 @@
                         <div class="feed-selection-bar" id="feedSelectionBar" hidden></div>
                         <div id="feedStallBanner" class="feed-stall-banner" hidden></div>
                         <div class="feed-list" id="feedList"></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <div id="flowView" hidden>
+            <main class="content">
+                <section class="card flow-card" id="flowCard">
+                    <div class="card-header">
+                        <h2 class="card-title">Live Flow</h2>
+                        <div class="chart-controls">
+                            <span
+                                class="scope-pill"
+                                id="flowSample"
+                                title="Queries arrive faster than the live feed fetches them. Raise feed.pageSize to see more."
+                                hidden
+                                >Showing a sample</span
+                            >
+                            <span class="scope-pill" title="The counts cover the queries this page has received in the last 10 minutes"
+                                >Last 10 minutes</span
+                            >
+                            <button class="feed-pause-btn" id="flowPauseBtn" title="Pause live flow">
+                                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
+                                    <path
+                                        d="M5.5 3.5A1.5 1.5 0 017 5v6a1.5 1.5 0 01-3 0V5a1.5 1.5 0 011.5-1.5zm5 0A1.5 1.5 0 0112 5v6a1.5 1.5 0 01-3 0V5a1.5 1.5 0 011.5-1.5z"
+                                    />
+                                </svg>
+                            </button>
+                            <button class="feed-pause-btn" id="flowFullBtn" title="Full screen">
+                                <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="feed-stall-banner flow-stopped" id="flowStopped" role="status" hidden></div>
+                    <div class="flow-stage" id="flowStage">
+                        <canvas id="flowCanvas" aria-hidden="true"></canvas>
+                        <div class="flow-empty" id="flowEmpty" hidden></div>
+                    </div>
+                    <div class="flow-strip">
+                        <div class="flow-detail-wrap">
+                            <div class="flow-detail" id="flowDetail"></div>
+                            <button class="feed-selection-clear" id="flowDetails" type="button" hidden>Show client</button>
+                        </div>
+                        <div class="flow-latest" id="flowLatest"></div>
                     </div>
                 </section>
             </main>

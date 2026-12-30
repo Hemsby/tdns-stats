@@ -11,6 +11,7 @@ import {
     formatMs,
     formatMsBare,
     safeUrl,
+    sparkPath,
 } from '../js/helpers.js';
 
 test.describe('frontend/js/helpers.js', () => {
@@ -74,6 +75,19 @@ test.describe('frontend/js/helpers.js', () => {
         test.it('drops anything that is not a link', () => {
             assert.equal(safeUrl('javascript:alert(1)'), '#');
             assert.equal(safeUrl('not a url'), '#');
+        });
+    });
+
+    test.describe('trend line', () => {
+        test.it('fills the box from left to right, with the highest value at the top', () => {
+            assert.equal(sparkPath([0, 5, 10], 10, 100, 20), 'M0 20L50 10L100 0');
+            // A flat stretch has only its two ends.
+            assert.equal(sparkPath([0, 0, 0, 10, 0, 0], 10, 100, 20), 'M0 20L40 20L60 0L80 20L100 20');
+        });
+
+        test.it('draws nothing when there is nothing to draw', () => {
+            assert.equal(sparkPath([], 10, 100, 20), '');
+            assert.equal(sparkPath([0, 0], 0, 100, 20), '');
         });
     });
 });

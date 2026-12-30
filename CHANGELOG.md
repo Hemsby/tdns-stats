@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-30
+
+### Added
+
+- A Live Flow page that shows each query moving from the client, through the DNS server, to the result.
+- Highlights at the top of the dashboard that say in plain words when something is unusual.
+- A client activity panel, opened from Top Stats, the live feed or Live Flow.
+- A jump box (Ctrl+K) for pages, servers, clients and domains.
+- Trend lines in the server cards.
+- The dashboard can be installed as an app on phones and computers.
+
+### Changed
+
+- The numbers in the server cards count up to their new value.
+
+### Fixed
+
+- The DNS servers are no longer polled after a page is closed while it is still loading.
+- Cache searches and block list lookups keep working after another tab of the dashboard is closed.
+- Names with an underscore, such as `_dmarc.example.com`, can now be looked up in the cache.
+
 ## [2.9.0] - 2026-12-30
 
 ### Changed

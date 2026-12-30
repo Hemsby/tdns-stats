@@ -23,7 +23,10 @@ function makeApp(options = {}) {
     const poller = {
         getState: () => options.state ?? { nodes: {}, top: {}, perf: {}, rttSeries: {} },
         pause: () => calls.push('pause'),
-        resume: async () => calls.push('resume'),
+        resume: async () => {
+            calls.push('resume');
+            await options.firstPoll;
+        },
         getRangeMessages: () => options.rangeMessages ?? [],
         refreshRangeData: () => calls.push('refreshRangeData'),
         setWatchedServer: name => calls.push(`watch:${name}`),

@@ -14,6 +14,10 @@ export const CLUSTER_KEY = '__cluster';
 /** The key that means "the server the chart is showing". */
 export const FOLLOW_CHART_KEY = '__follow_chart';
 
+/** The icon on the buttons that open the activity of a client. */
+export const CLIENT_ICON =
+    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5h3l2-5.5 3 10 2-4.5h3"/></svg>';
+
 /** A string that is safe to put into the page as markup. */
 export function escapeHtml(str) {
     if (!str) return '';
@@ -40,6 +44,15 @@ export function formatNumber(n) {
     if (n >= 1000000) return parseFloat((n / 1000000).toFixed(1)) + 'M';
     if (n >= 1000) return parseFloat((n / 1000).toFixed(1)) + 'K';
     return String(n);
+}
+
+/** The path of a small line chart that fills a box of the given size. */
+export function sparkPath(values, max, width, height) {
+    if (values.length < 2 || !(max > 0)) return '';
+    const step = width / (values.length - 1);
+    const ys = values.map(v => +(height - (Math.min(v || 0, max) / max) * height).toFixed(1));
+    // A flat stretch is one line: browsers draw a row of short pieces unevenly.
+    return ys.map((y, i) => (y === ys[i - 1] && y === ys[i + 1] ? '' : `${i ? 'L' : 'M'}${+(i * step).toFixed(1)} ${y}`)).join('');
 }
 
 /** A share, the way the cards show it. */

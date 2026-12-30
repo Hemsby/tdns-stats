@@ -10,7 +10,8 @@ COPY package.json ./
 RUN npm install --omit=dev
 
 COPY backend/src ./backend/src
-COPY frontend/index.html ./frontend/index.html
+COPY frontend/index.html frontend/manifest.webmanifest ./frontend/
+COPY frontend/icons       ./frontend/icons
 COPY frontend/js          ./frontend/js
 COPY frontend/css         ./frontend/css
 COPY CHANGELOG.md ./
