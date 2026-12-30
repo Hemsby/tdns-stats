@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const server = require('../src/server');
+const technitium = require('../src/technitium');
 const { __resetState: resetBlocklists } = require('../src/blocklists');
 const { makeApp, listen, openStream } = require('./helpers/app');
 const { createTechnitiumServer } = require('./helpers/technitium-mock');
@@ -601,6 +602,37 @@ test.describe('backend/src/server.js', () => {
             assert.equal(none.status, 200);
             assert.equal(none.body.updateAvailable, false);
             assert.equal(none.body.currentVersion, PACKAGE.version);
+        });
+    });
+
+    test.describe('query log app discovery', () => {
+        test.it('asks a server again when it could not be reached, named app or not', async t => {
+            let reachable = false;
+            let apps = [{ name: 'Query Logs (Sqlite)', dnsApps: [{ isQueryLogger: true, classPath: 'x' }] }];
+            technitium.__setFetch(async () => {
+                if (!reachable) throw new Error('the server is starting');
+                return { ok: true, json: async () => ({ status: 'ok', response: { apps } }) };
+            });
+            t.mock.method(console, 'warn', () => {});
+            t.after(() => technitium.__setFetch(null));
+
+            for (const queryLogsAppName of [null, 'Query Logs (Sqlite)']) {
+                reachable = false;
+                const s = { name: 'ns1', url: 'http://ns1.home.arpa', token: 't', queryLogsAppName, queryLogsApp: null };
+                await server.discoverServerApps(s);
+                assert.equal(server.needsAppDiscovery(s), true);
+
+                reachable = true;
+                await server.discoverServerApps(s);
+                assert.equal(s.queryLogsApp.name, 'Query Logs (Sqlite)');
+                assert.equal(server.needsAppDiscovery(s), false);
+            }
+
+            // A server that answers and has no such app is not asked again.
+            apps = [];
+            const without = { name: 'ns2', url: 'http://ns2.home.arpa', token: 't', queryLogsAppName: null, queryLogsApp: null };
+            await server.discoverServerApps(without);
+            assert.equal(server.needsAppDiscovery(without), false);
         });
     });
 

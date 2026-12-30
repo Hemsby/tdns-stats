@@ -334,10 +334,21 @@ async function discoverServerApps(s) {
     console.warn(`[discovery] ${s.name}: queryLogsApp "${s.queryLogsAppName}" not found. ${hint}`);
 }
 
+/**
+ * Whether to look for the query log app of a server again.
+ *
+ * An app named in the config is expected to turn up. Without a name, a server
+ * that answered and has no such app is left alone, but one that could not be
+ * reached is asked again.
+ */
+function needsAppDiscovery(s) {
+    return !s.queryLogsApp && Boolean(s.queryLogsAppName || s.queryLogsLookupFailed);
+}
+
 function scheduleAppDiscoveryRetry() {
     if (appDiscoveryTimer) return;
     appDiscoveryTimer = setInterval(async () => {
-        const pending = servers.filter(s => s.queryLogsAppName && !s.queryLogsApp);
+        const pending = servers.filter(needsAppDiscovery);
         if (pending.length === 0) {
             clearInterval(appDiscoveryTimer);
             appDiscoveryTimer = null;
@@ -757,7 +768,7 @@ async function start() {
 
     await Promise.allSettled(servers.map(s => discoverServerApps(s)));
 
-    if (servers.some(s => s.queryLogsAppName && !s.queryLogsApp)) {
+    if (servers.some(needsAppDiscovery)) {
         scheduleAppDiscoveryRetry();
     }
 
@@ -854,6 +865,8 @@ module.exports = {
     setConfig,
     loadConfig,
     configPathFromArgv,
+    discoverServerApps,
+    needsAppDiscovery,
     __setFetch,
     __resetState,
     // The session helpers, exported so they can be tested without a server.
