@@ -70,7 +70,7 @@ const Feed = (() => {
      */
     function setServerStatus(status) {
         serverStatus = status || {};
-        render(lastFilter, lastBlocked);
+        if (!paused) render(lastFilter, lastBlocked);
     }
 
     function noDataMessage(serverFilter, hasSelection) {
@@ -188,7 +188,7 @@ const Feed = (() => {
         if (paused || renderTimer) return;
         renderTimer = setTimeout(() => {
             renderTimer = null;
-            render(lastFilter, lastBlocked);
+            if (!paused) render(lastFilter, lastBlocked);
         }, 250);
     }
 

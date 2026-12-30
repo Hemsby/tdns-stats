@@ -92,6 +92,39 @@ test.describe('frontend/js/feed.js', () => {
         });
     });
 
+    test.describe('pause', () => {
+        test.it('does not redraw while paused, and catches up on resume', async t => {
+            let draws = 0;
+            const list = {
+                dataset: {},
+                addEventListener() {},
+                set innerHTML(_) {
+                    draws++;
+                },
+            };
+            const page = globalThis.document;
+            globalThis.document = { getElementById: id => (id === 'feedList' ? list : null) };
+            t.after(() => {
+                Feed.setPaused(false);
+                globalThis.document = page;
+            });
+
+            Feed.render('nobody', NO_FILTERS);
+            assert.equal(draws, 1);
+
+            // One redraw is already waiting when the feed is paused.
+            Feed.scheduleRender('nobody', NO_FILTERS);
+            Feed.setPaused(true);
+            Feed.setServerStatus({});
+            Feed.scheduleRender('nobody', NO_FILTERS);
+            await new Promise(resolve => setTimeout(resolve, 400));
+            assert.equal(draws, 1);
+
+            Feed.setPaused(false);
+            assert.equal(draws, 2);
+        });
+    });
+
     test.describe('filters', () => {
         test.it('lets every row through when no type is chosen', () => {
             // Not 'all': that is the filter value that means every server.
