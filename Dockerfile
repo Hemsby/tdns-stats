@@ -4,11 +4,15 @@ RUN apk add --no-cache docker-cli-compose git
 
 WORKDIR /app
 
-COPY backend/package.json ./backend/
-RUN cd backend && npm install --omit=dev
+ENV NODE_ENV=production
+
+COPY package.json ./
+RUN npm install --omit=dev
 
 COPY backend/src ./backend/src
-COPY frontend    ./frontend
+COPY frontend/index.html ./frontend/index.html
+COPY frontend/js          ./frontend/js
+COPY frontend/css         ./frontend/css
 COPY CHANGELOG.md ./
 
 EXPOSE 3000

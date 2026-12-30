@@ -5,7 +5,7 @@
 
 A self-hosted statistics dashboard for [Technitium DNS Server](https://technitium.com/dns/) v15 and later.
 
-Displays live query feeds, per-server and cluster stats, top domains/clients, performance metrics (RTT, cache hit rate), and a real-time chart — all pushed to the browser via Server-Sent Events with no page refreshes required.
+Displays live query feeds, per-server and cluster stats, top domains/clients, performance metrics (RTT, cache hit rate), and a real-time chart, all pushed to the browser via Server-Sent Events with no page refreshes required.
 
 See the [CHANGELOG](CHANGELOG.md) for a full history of changes.
 
@@ -13,15 +13,15 @@ See the [CHANGELOG](CHANGELOG.md) for a full history of changes.
 
 ### Dark mode
 
-![Cluster overview — dark](docs/dark-cluster.png)
+![Cluster overview (dark)](docs/dark-cluster.png)
 
-![Live feed — dark](docs/dark-feed.png)
+![Live feed (dark)](docs/dark-feed.png)
 
 ### Light mode
 
-![Cluster overview — light](docs/light-cluster.png)
+![Cluster overview (light)](docs/light-cluster.png)
 
-![Live feed — light](docs/light-feed.png)
+![Live feed (light)](docs/light-feed.png)
 
 ## Requirements
 
@@ -41,9 +41,7 @@ cd tdns-stats
 ### 2. Install dependencies
 
 ```bash
-cd backend
 npm install
-cd ..
 ```
 
 ### 3. Configure
@@ -149,6 +147,13 @@ WantedBy=multi-user.target
 
 Ensure `config.example.yml` is copied to `/etc/tdns-stats/config.yml` (you **must** create this directory if it doesn't exist) and edited with your server details.
 
+The dependencies are installed once, from the project root:
+
+```bash
+cd /opt/tdns-stats
+npm install
+```
+
 Then enable and start the service:
 
 ```bash
@@ -203,17 +208,17 @@ The dashboard includes a built-in update checker that works with GitHub releases
 
 | Method  | Mechanism                                                 |
 | ------- | --------------------------------------------------------- |
-| Docker  | `docker compose pull` + `docker compose up -d --build`    |
-| Systemd | `git pull origin master` + `systemctl restart tdns-stats` |
+| Docker  | `git fetch` + `git reset --hard origin/master`, then `docker compose up -d --build` |
+| Systemd | `git pull origin master`, then `systemctl restart tdns-stats`; dependencies are updated on startup |
 
 **Requirements by deployment method:**
 
 - **Systemd:** `Restart=always` in the service file (see above)
-
-After an update, a systemd install checks on startup whether the dependencies in `backend/package.json` changed or a new version was installed, and runs `npm update` itself if so, so no manual step is needed. This needs `npm` to be installed alongside Node.js and the service to be able to write to `backend/node_modules`. If the installed Node.js is older than the version tdns-stats requires, the dependencies are left as they are and a warning is written to the log; upgrade Node.js and restart the service to complete the update.
 - **Docker:** Requires two things in `docker-compose.yml`:
   - The Docker socket mounted: `/var/run/docker.sock:/var/run/docker.sock`
   - The full project directory mounted: `/your/path/tdns-stats:/app/host-project`
+
+After an update, a systemd install checks on startup whether the dependencies in `package.json` changed or a new version was installed, and runs `npm update` itself if so, so no manual step is needed. This needs `npm` to be installed alongside Node.js and the service to be able to write to the project directory. If the installed Node.js is older than the version tdns-stats requires, the dependencies are left as they are and a warning is written to the log; upgrade Node.js and restart the service to complete the update.
 
 ## Configuration reference
 

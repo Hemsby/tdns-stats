@@ -1,0 +1,33 @@
+{
+    "name": "tdns-stats",
+    "version": "2.8.0",
+    "private": true,
+    "description": "Technitium DNS Server Statistics Dashboard",
+    "license": "MIT",
+    "main": "backend/src/server.js",
+    "scripts": {
+        "start": "node backend/src/server.js",
+        "test": "npm run test:production && npm run test:mock",
+        "test:production": "node --test --test-timeout=30000 backend/tests/*.test.js frontend/tests/",
+        "test:mock": "node --test --test-timeout=30000 backend/tests/mock/*.test.js",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "dependencies": {
+        "express": "^5.3.0",
+        "helmet": "^9.0.0",
+        "js-yaml": "^5.6.0",
+        "node-fetch": "^2.7.0"
+    },
+    "devDependencies": {
+        "eslint": "^9.39.5",
+        "eslint-config-prettier": "^10.1.8",
+        "globals": "^14.0.0",
+        "prettier": "^3.9.10"
+    },
+    "engines": {
+        "node": ">=22"
+    }
+}
