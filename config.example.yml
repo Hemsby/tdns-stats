@@ -20,14 +20,14 @@ servers:
     color: green
 
 # queryLogsApp enables the live feed and RTT metrics. If omitted, the first supported app found
-# on the server is used automatically. To specify one explicitly, use the exact app name below:
+# on the server is used automatically. To specify one explicitly, use one of the names below:
 #
 #   "Query Logs (Sqlite)"      - Query Logs (SQLite)
 #   "Query Logs (MySQL)"       - Query Logs (MySQL)
 #   "Query Logs (PostgreSQL)"  - Query Logs (PostgreSQL)
 #   "Query Logs (SQL Server)"  - Query Logs (SQL Server)
 #
-# The name must match exactly as it appears in Technitium under Apps. If no query log app is
+# Use the name shown in Technitium under Apps. Upper and lower case do not matter. If no query log app is
 # installed, the live feed and RTT metrics will not be available but all other stats will work.
 
 # Available colours: blue, green, ora, teal, pur, yel, red
@@ -70,13 +70,6 @@ top:
 #   - pur
 #   - teal
 #   - yel
-
-# Optional: update check settings
-# updates:
-#   checkInterval: 3600         # seconds between auto-update checks (default: hourly)
-#   enableAutoUpdate: false     # auto-trigger updates when available (default: false, manual only)
-#   deploymentType: null        # override deployment detection: 'git', 'docker', or 'systemd'
-#                               # (usually auto-detected based on environment)
 
 # Optional: serve over HTTPS without a reverse proxy.
 # Provide either a separate cert+key pair or a single combined PEM file.
