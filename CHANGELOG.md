@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-30
+
+### Changed
+
+- Switching tabs and loading the page now send far fewer requests to the DNS servers.
+- Dependencies are now installed in the project folder instead of `backend/`; existing installs are moved automatically.
+- The update button now shows a message when an update fails.
+
+### Fixed
+
+- The live feed now stays still while it is paused.
+- The query log app is now found when a DNS server was offline while tdns-stats started.
+- Every open dashboard now reloads after an update, not only the one that started it.
+- Other open dashboards no longer show "Up to date" when an update is available.
+
+### Removed
+
+- The `updates` settings in the example config, which had no effect.
+
 ## [2.8.0] - 2026-12-11
 
 ### Added
