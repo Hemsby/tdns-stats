@@ -1834,6 +1834,9 @@ const App = (() => {
         state.updateStatus = nextUpdateStatus(state.updateStatus, data);
         state.updateError = data.error || null;
         updateStatusDisplay();
+
+        // The update may have been started from another page. This one has to come back as well.
+        if (data.status === 'updating') pollHealth(data.startedAt);
     }
 
     function updateStatusDisplay() {
@@ -1986,46 +1989,45 @@ const App = (() => {
                 return;
             }
 
-            state.updateStatus = 'restarting';
-            updateStatusDisplay();
-
-            await pollHealth();
+            const { startedAt } = await res.json();
+            pollHealth(startedAt);
         } catch (e) {
             console.error('[update] failed to trigger update:', e);
             handleUpdateStatus({ error: e.message });
         }
     }
 
-    async function pollHealth() {
+    let pollingHealth = false;
+
+    /**
+     * Waits for the updated server and reloads the page.
+     *
+     * startedAt is when the server that is being updated started. Once the
+     * health check gives another time, the new one has taken over.
+     */
+    function pollHealth(startedAt) {
+        if (pollingHealth) return;
+        pollingHealth = true;
+
         const maxAttempts = 90; // 90 * 2 seconds = 3 minutes max
         let attempts = 0;
-        let initialStartedAt = null;
 
         state.updateStatus = 'reconnecting';
         updateStatusDisplay();
 
-        // Capture the initial started_at before polling.
-        try {
-            const res = await fetch('/api/health', { cache: 'no-store' });
-            if (res.ok) {
-                const data = await res.json();
-                initialStartedAt = data.started_at;
-            }
-        } catch (e) {
-            // Ignore: it will come on the first poll attempt.
-        }
-
         const poll = async () => {
             // The server reported that the update failed.
-            if (!updateInProgress()) return;
+            if (!updateInProgress()) {
+                pollingHealth = false;
+                return;
+            }
 
             attempts++;
             try {
                 const res = await fetch('/api/health', { cache: 'no-store' });
                 if (res.ok) {
                     const data = await res.json();
-                    // The service is only considered "back" if started_at has changed.
-                    if (initialStartedAt && data.started_at && data.started_at > initialStartedAt) {
+                    if (data.started_at !== startedAt) {
                         state.updateStatus = 'done';
                         updateStatusDisplay();
                         try {
@@ -2052,8 +2054,11 @@ const App = (() => {
             if (attempts < maxAttempts) {
                 setTimeout(poll, 2000);
             } else {
+                pollingHealth = false;
                 state.updateStatus = null;
                 updateStatusDisplay();
+                // The stream was left closed while waiting.
+                if (!state.connected) connect();
             }
         };
 

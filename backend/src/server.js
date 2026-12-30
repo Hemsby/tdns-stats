@@ -735,10 +735,10 @@ function createApp(poller, updater) {
         try {
             broadcast({
                 type: 'update-status',
-                data: { status: 'updating' },
+                data: { status: 'updating', startedAt: STARTED_AT },
             });
 
-            res.json({ status: 'update_started' });
+            res.json({ status: 'update_started', startedAt: STARTED_AT });
 
             setTimeout(async () => {
                 try {

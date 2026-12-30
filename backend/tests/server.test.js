@@ -499,10 +499,20 @@ test.describe('backend/src/server.js', () => {
 
             const cookie = await api.cookie();
 
+            const stream = await openStream(api.port, cookie);
+            t.after(() => stream.req.destroy());
+
             const res = await api.post('/api/updates/trigger', { cookie });
 
             assert.equal(res.status, 200);
             assert.equal(res.body.status, 'update_started');
+
+            // Every open page is told when the running server started, so each can
+            // see for itself when the updated one has taken over.
+            const health = await api.get('/api/health');
+            await settle();
+            assert.equal(res.body.startedAt, health.body.started_at);
+            assert.ok(stream.text().includes(`"status":"updating","startedAt":"${health.body.started_at}"`));
         });
 
         test.it('answers 403 when the updater cannot update', async t => {
