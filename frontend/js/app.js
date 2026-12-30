@@ -90,6 +90,21 @@ function viewerCount(data) {
     return Math.max(0, Number(data?.count) || 0);
 }
 
+function isUpdating(status) {
+    return status === 'updating' || status === 'restarting' || status === 'reconnecting';
+}
+
+/**
+ * The update status after a message from the server.
+ *
+ * Every open page gets these messages, so they must not disturb a page that is
+ * already following a running update.
+ */
+function nextUpdateStatus(current, data) {
+    if (isUpdating(current)) return current;
+    return data.status || null;
+}
+
 const App = (() => {
     const state = {
         nodes: {},
@@ -132,7 +147,7 @@ const App = (() => {
     let lastMessageAt = 0;
 
     function updateInProgress() {
-        return state.updateStatus === 'updating' || state.updateStatus === 'restarting' || state.updateStatus === 'reconnecting';
+        return isUpdating(state.updateStatus);
     }
 
     function clearReconnectTimer() {
@@ -1814,16 +1829,8 @@ const App = (() => {
 
     // ---- Update button ---------------------------------------------------------------
     function handleUpdateStatus(data) {
-        state.updateStatus = data.status;
+        state.updateStatus = nextUpdateStatus(state.updateStatus, data);
         updateStatusDisplay();
-
-        if (data.status === 'done') {
-            setTimeout(() => {
-                state.updateStatus = null;
-                document.getElementById('updateStatus').hidden = true;
-                document.getElementById('updateBtn').hidden = true;
-            }, 3000);
-        }
     }
 
     function updateStatusDisplay() {
@@ -1864,11 +1871,12 @@ const App = (() => {
             statusEl.classList.add('success');
             overlay.hidden = true;
         } else if (state.updateStatus === 'update-available') {
+            checkBtn.classList.remove('checking');
             statusEl.classList.remove('success', 'error');
             updateBtn.classList.add('update-ready');
             updateBtn.hidden = false;
             overlay.hidden = true;
-        } else if (state.updateStatus === 'updating' || state.updateStatus === 'restarting' || state.updateStatus === 'reconnecting') {
+        } else if (updateInProgress()) {
             updateBtn.classList.add('updating');
             checkBtn.classList.add('checking');
             overlay.hidden = false;
@@ -2164,4 +2172,5 @@ export {
     queryLogStatusOf,
     rangeCacheKey,
     viewerCount,
+    nextUpdateStatus,
 };

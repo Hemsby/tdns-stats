@@ -11,6 +11,7 @@ import {
     queryLogStatusOf,
     rangeCacheKey,
     viewerCount,
+    nextUpdateStatus,
 } from '../js/app.js';
 import { CLUSTER_KEY, FOLLOW_CHART_KEY } from '../js/helpers.js';
 
@@ -140,5 +141,13 @@ test.describe('frontend/js/app.js', () => {
             assert.equal(viewerCount({}), 0);
             assert.equal(viewerCount(null), 0);
         });
+    });
+});
+
+test.describe('nextUpdateStatus', () => {
+    test.it('shows an update another page found, but not on top of a running one', () => {
+        assert.equal(nextUpdateStatus(null, { status: 'update-available' }), 'update-available');
+        assert.equal(nextUpdateStatus('checking', { status: 'update-available' }), 'update-available');
+        assert.equal(nextUpdateStatus('reconnecting', { status: 'update-available' }), 'reconnecting');
     });
 });

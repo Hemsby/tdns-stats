@@ -540,11 +540,17 @@ test.describe('backend/src/server.js', () => {
             assert.equal(res.body.downloadUrl, 'https://github.com/Hemsby/tdns-stats/releases/tag/v99.0.0');
             assert.equal(res.body.releaseNotes, 'What changed.');
 
-            // The stream carries the answer, which is what puts the update
-            // button on the page.
+            // The other open pages are told there is an update, not that a check was done.
             await settle();
-            assert.match(stream.text(), /"status":"checked"/);
-            assert.match(stream.text(), /"updateAvailable":true/);
+            assert.match(stream.text(), /"status":"update-available"/);
+            assert.doesNotMatch(stream.text(), /"status":"checked"/);
+
+            // When there is none, only the page that asked gets an answer.
+            server.__setFetch(async () => release(`v${PACKAGE.version}`));
+            const sent = stream.text().split('update-status').length;
+            await api.get('/api/updates/check', { cookie });
+            await settle();
+            assert.equal(stream.text().split('update-status').length, sent);
         });
 
         test.it('answers 502 when the release cannot be looked up', async t => {

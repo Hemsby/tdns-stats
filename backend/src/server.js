@@ -717,15 +717,13 @@ function createApp(poller, updater) {
                 releaseNotes: release.body,
             });
 
-            broadcast({
-                type: 'update-status',
-                data: {
-                    status: 'checked',
-                    currentVersion: VERSION,
-                    latestVersion,
-                    updateAvailable,
-                },
-            });
+            // The page that asked has its answer. The others only need to hear about an update.
+            if (updateAvailable) {
+                broadcast({
+                    type: 'update-status',
+                    data: { status: 'update-available', currentVersion: VERSION, latestVersion },
+                });
+            }
         } catch (e) {
             console.error('[update] error checking for updates:', e.message);
             res.status(502).json({ error: 'Failed to check updates' });
