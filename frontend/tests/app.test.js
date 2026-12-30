@@ -150,4 +150,10 @@ test.describe('nextUpdateStatus', () => {
         assert.equal(nextUpdateStatus('checking', { status: 'update-available' }), 'update-available');
         assert.equal(nextUpdateStatus('reconnecting', { status: 'update-available' }), 'reconnecting');
     });
+
+    test.it('says so when an update failed, also while one is being followed', () => {
+        const failed = { status: null, error: 'git pull failed' };
+        assert.equal(nextUpdateStatus('reconnecting', failed), 'failed');
+        assert.equal(nextUpdateStatus(null, failed), 'failed');
+    });
 });

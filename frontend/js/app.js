@@ -101,6 +101,7 @@ function isUpdating(status) {
  * already following a running update.
  */
 function nextUpdateStatus(current, data) {
+    if (data.error) return 'failed';
     if (isUpdating(current)) return current;
     return data.status || null;
 }
@@ -130,6 +131,7 @@ const App = (() => {
         lastUpdated: null,
         isCluster: false,
         updateStatus: null,
+        updateError: null,
         updaterEnabled: false,
         domainSearchServer: 'all',
         blockedLookup: false,
@@ -1830,6 +1832,7 @@ const App = (() => {
     // ---- Update button ---------------------------------------------------------------
     function handleUpdateStatus(data) {
         state.updateStatus = nextUpdateStatus(state.updateStatus, data);
+        state.updateError = data.error || null;
         updateStatusDisplay();
     }
 
@@ -1858,9 +1861,11 @@ const App = (() => {
             restarting: 'Service is restarting...',
             reconnecting: 'Reconnecting...',
             done: 'Update complete!',
+            failed: 'Update failed, see the server log',
         };
         statusEl.textContent = messages[state.updateStatus] || state.updateStatus;
         statusEl.className = 'update-status';
+        statusEl.title = state.updateStatus === 'failed' ? state.updateError || '' : '';
 
         if (state.updateStatus === 'checking') {
             checkBtn.classList.add('checking');
@@ -1881,6 +1886,12 @@ const App = (() => {
             checkBtn.classList.add('checking');
             overlay.hidden = false;
             overlayText.textContent = messages[state.updateStatus];
+        } else if (state.updateStatus === 'failed') {
+            // The update button stays, so the update can be tried again.
+            checkBtn.classList.remove('checking');
+            updateBtn.classList.remove('updating');
+            statusEl.classList.add('error');
+            overlay.hidden = true;
         } else if (state.updateStatus === 'done') {
             statusEl.classList.add('success');
             checkBtn.classList.remove('checking');
@@ -1971,8 +1982,7 @@ const App = (() => {
         try {
             const res = await fetch('/api/updates/trigger', { method: 'POST' });
             if (!res.ok) {
-                state.updateStatus = null;
-                updateStatusDisplay();
+                handleUpdateStatus({ error: `The server answered ${res.status}` });
                 return;
             }
 
@@ -1982,8 +1992,7 @@ const App = (() => {
             await pollHealth();
         } catch (e) {
             console.error('[update] failed to trigger update:', e);
-            state.updateStatus = null;
-            updateStatusDisplay();
+            handleUpdateStatus({ error: e.message });
         }
     }
 
@@ -2007,6 +2016,9 @@ const App = (() => {
         }
 
         const poll = async () => {
+            // The server reported that the update failed.
+            if (!updateInProgress()) return;
+
             attempts++;
             try {
                 const res = await fetch('/api/health', { cache: 'no-store' });
