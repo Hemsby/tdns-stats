@@ -625,6 +625,7 @@ test.describe('backend/src/server.js', () => {
                     perf: { ns1: { rtt: {} } },
                     rttSeries: { ns1: [{ t: 'x', mean: 1 }] },
                 },
+                rangeMessages: [{ type: 'range-dashboard', range: 'LastWeek', server: 'ns1', data: {} }],
             });
             const api = await listen(app);
             t.after(() => api.close());
@@ -640,6 +641,7 @@ test.describe('backend/src/server.js', () => {
             assert.match(sent, /"type":"stats"/);
             assert.match(sent, /"type":"perf"/);
             assert.match(sent, /"type":"perf-series"/);
+            assert.match(sent, /"type":"range-dashboard"/);
             assert.ok(calls.includes('resume'));
             assert.ok(calls.includes('refreshRangeData'));
 

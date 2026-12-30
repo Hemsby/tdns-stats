@@ -54,6 +54,9 @@ function withStats(poller, name, stats) {
 const feedMessages = broadcasts => broadcasts.filter(b => b.type === 'feed');
 const perfMessage = broadcasts => broadcasts.find(b => b.type === 'perf');
 
+/** Let the reads that were started finish. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 50));
+
 test.describe('backend/src/poller.js', () => {
     test.describe('feed cursor', () => {
         test.it('sends every row on the first poll and only the new ones after that', async () => {
@@ -180,6 +183,95 @@ test.describe('backend/src/poller.js', () => {
                 ['ns1', 'ns2', 'cluster'],
             );
             assert.ok(asked.every(a => a.type === 'LastDay'));
+        });
+    });
+
+    test.describe('range data reuse', () => {
+        const SERVERS = [
+            { name: 'ns1', url: 'http://ns1.home.arpa' },
+            { name: 'ns2', url: 'http://ns2.home.arpa' },
+        ];
+
+        /** A poller that is running, and the range reads it made. */
+        function runningPoller(overrides = {}) {
+            const reads = [];
+            const { poller, broadcasts } = makePoller(
+                mockTechnitium({
+                    getDashboard: async (server, type) => {
+                        reads.push(`${type} ${server.name}`);
+                        return { stats: {} };
+                    },
+                    getTopStats: async (server, stat, limit, type) => {
+                        reads.push(`${type} ${server.name} ${stat}`);
+                        return {};
+                    },
+                    ...overrides,
+                }),
+                SERVERS,
+            );
+            poller.clusterServer = SERVERS[0];
+            poller._dashboardRunning = true;
+            return { poller, broadcasts, reads };
+        }
+
+        test.it('does not read a range again while the last answer is fresh', async () => {
+            const { poller, reads } = runningPoller();
+
+            poller.setWatchedServer('__cluster');
+            await settle();
+            assert.ok(reads.length > 0);
+
+            const before = reads.length;
+            poller.setWatchedServer('__cluster');
+            await settle();
+            assert.equal(reads.length, before);
+
+            // Another server only needs its own top lists: three for each of the four ranges.
+            poller.setWatchedServer('ns2');
+            await settle();
+            assert.equal(reads.length, before + 12);
+            assert.ok(reads.slice(before).every(read => / ns2 Top/.test(read)));
+        });
+
+        test.it('shares a read that is still running', async () => {
+            const { poller, reads } = runningPoller();
+
+            poller.setWatchedServer('__cluster');
+            poller.setWatchedServer('__cluster');
+            await settle();
+
+            // For each of the four ranges: a dashboard per server and for the cluster,
+            // and three top lists for the watched server and for the cluster.
+            assert.equal(reads.length, 4 * (3 + 6));
+        });
+
+        test.it('reads again once the answer is old, or when it failed', async t => {
+            t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+            const { poller, reads } = runningPoller();
+            await poller._pollRangeData();
+            const once = reads.length;
+
+            t.mock.timers.setTime(1_000_000 + poller.cfg.rangeInterval);
+            await poller._pollRangeData();
+            assert.equal(reads.length, once * 2);
+
+            const failing = runningPoller({
+                getTopStats: async () => {
+                    throw new Error('the server is busy');
+                },
+            });
+            await failing.poller._pollRangeData();
+            assert.ok(failing.poller.getRangeMessages().every(msg => msg.type === 'range-dashboard'));
+        });
+
+        test.it('keeps the fresh answers for a page that connects later', async t => {
+            t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+            const { poller, broadcasts } = runningPoller();
+            await poller._pollRangeData();
+            assert.deepEqual(poller.getRangeMessages(), broadcasts);
+
+            t.mock.timers.setTime(1_000_000 + poller.cfg.rangeInterval);
+            assert.deepEqual(poller.getRangeMessages(), []);
         });
     });
 

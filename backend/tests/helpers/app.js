@@ -24,6 +24,7 @@ function makeApp(options = {}) {
         getState: () => options.state ?? { nodes: {}, top: {}, perf: {}, rttSeries: {} },
         pause: () => calls.push('pause'),
         resume: async () => calls.push('resume'),
+        getRangeMessages: () => options.rangeMessages ?? [],
         refreshRangeData: () => calls.push('refreshRangeData'),
         setWatchedServer: name => calls.push(`watch:${name}`),
     };

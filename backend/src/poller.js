@@ -75,6 +75,8 @@ class Poller {
         this._dashboardRunning = false;
         this._resumeGeneration = 0;
         this._rangeRefreshPending = false;
+        this._rangeRunning = new Map(); // the range reads that have not answered yet
+        this._rangeLast = new Map(); // the last answer of each range read, and when it came
     }
 
     // ---- Polling timers --------------------------------------------------------------
@@ -97,8 +99,8 @@ class Poller {
         this._feedTimer = setInterval(() => this._pollFeed(), this.cfg.feedInterval);
         this._topTimer = setInterval(() => this._pollTop(), this.cfg.topInterval);
         this._perfTimer = setInterval(() => this._pollPerformance(), this.cfg.perfInterval);
-        this._rangeTimer = setInterval(() => this._pollRangeData(), this.cfg.rangeInterval);
-        this._longRangeTimer = setInterval(() => this._pollLongRangeData(), this.cfg.longRangeInterval);
+        this._rangeTimer = setInterval(() => this._pollRangeData(this.cfg.rangeInterval / 2), this.cfg.rangeInterval);
+        this._longRangeTimer = setInterval(() => this._pollLongRangeData(this.cfg.longRangeInterval / 2), this.cfg.longRangeInterval);
         this._dashboardRunning = true;
     }
 
@@ -179,49 +181,88 @@ class Poller {
         // does not lose the other two.
         const list = (result, key) => (result.status === 'fulfilled' ? result.value?.[key] || [] : []);
         return {
-            domains: list(domains, 'topDomains'),
-            blocked: list(blocked, 'topBlockedDomains'),
-            clients: list(clients, 'topClients'),
+            data: {
+                domains: list(domains, 'topDomains'),
+                blocked: list(blocked, 'topBlockedDomains'),
+                clients: list(clients, 'topClients'),
+            },
+            complete: [domains, blocked, clients].every(result => result.status === 'fulfilled'),
         };
     }
 
-    async _fetchRangeData(rangeType, server, isCluster, skipTop = false) {
+    /**
+     * Reads one piece of range data, unless the last answer is recent enough.
+     *
+     * Switching tabs and loading the page both ask for the ranges. A read that is
+     * still running is shared, so asking twice does not cost the servers twice.
+     */
+    _readRange(type, range, serverKey, maxAge, read) {
+        const key = [type, range, serverKey].join('|');
+        const running = this._rangeRunning.get(key);
+        if (running) return running;
+
+        const last = this._rangeLast.get(key);
+        if (last && Date.now() - last.at < maxAge) return Promise.resolve();
+
+        const run = read()
+            .then(({ data, complete }) => {
+                const message = { type, range, server: serverKey, data };
+                // An answer with a part missing is shown, but not kept, so it is read again.
+                if (complete) this._rangeLast.set(key, { at: Date.now(), message });
+                else this._rangeLast.delete(key);
+                this.broadcast(message);
+            })
+            .catch(() => {
+                // Ignore the failure. The next request reads it again.
+            })
+            .finally(() => this._rangeRunning.delete(key));
+        this._rangeRunning.set(key, run);
+        return run;
+    }
+
+    async _fetchRangeData(rangeType, server, isCluster, skipTop = false, maxAge = 0) {
         const node = isCluster ? 'cluster' : null;
         const serverKey = isCluster ? CLUSTER_KEY : server.name;
-        try {
-            const data = await this.technitium.getDashboard(server, rangeType, node, 0);
-            this.broadcast({ type: 'range-dashboard', range: rangeType, server: serverKey, data });
-        } catch (_) {
-            // Ignore the failure.
-        }
+
+        await this._readRange('range-dashboard', rangeType, serverKey, maxAge, async () => ({
+            data: await this.technitium.getDashboard(server, rangeType, node, 0),
+            complete: true,
+        }));
 
         if (skipTop) return;
 
-        try {
-            const topData = await this._fetchTopLists(server, rangeType, node);
-            this.broadcast({ type: 'range-top', range: rangeType, server: serverKey, data: topData });
-        } catch (_) {
-            // Ignore the failure.
-        }
+        await this._readRange('range-top', rangeType, serverKey, maxAge, () => this._fetchTopLists(server, rangeType, node));
     }
 
-    async _pollRanges(types) {
+    _rangeMaxAge(range) {
+        return range === 'LastDay' ? this.cfg.rangeInterval : this.cfg.longRangeInterval;
+    }
+
+    /** The range data that is still fresh, for a page that has just connected. */
+    getRangeMessages() {
+        const now = Date.now();
+        return [...this._rangeLast.values()]
+            .filter(({ at, message }) => now - at < this._rangeMaxAge(message.range))
+            .map(({ message }) => message);
+    }
+
+    async _pollRanges(types, maxAge) {
         const watched = this._watchedServer ? this.servers.find(s => s.name === this._watchedServer) : this.servers[0];
         if (!watched) return;
         for (const type of types) {
             for (const server of this.servers) {
-                await this._fetchRangeData(type, server, false, server !== watched);
+                await this._fetchRangeData(type, server, false, server !== watched, maxAge);
             }
-            if (this.clusterServer) await this._fetchRangeData(type, this.clusterServer, true);
+            if (this.clusterServer) await this._fetchRangeData(type, this.clusterServer, true, false, maxAge);
         }
     }
 
-    async _pollRangeData() {
-        await this._pollRanges(['LastDay']);
+    async _pollRangeData(maxAge = this.cfg.rangeInterval) {
+        await this._pollRanges(['LastDay'], maxAge);
     }
 
-    async _pollLongRangeData() {
-        await this._pollRanges(['LastWeek', 'LastMonth', 'LastYear']);
+    async _pollLongRangeData(maxAge = this.cfg.longRangeInterval) {
+        await this._pollRanges(['LastWeek', 'LastMonth', 'LastYear'], maxAge);
     }
 
     async _pollStats() {
@@ -395,7 +436,7 @@ class Poller {
     async _pollOneTop(server, isCluster = false) {
         try {
             const key = isCluster ? CLUSTER_KEY : server.name;
-            const data = await this._fetchTopLists(server, isCluster ? 'LastHour' : undefined, isCluster ? 'cluster' : undefined);
+            const { data } = await this._fetchTopLists(server, isCluster ? 'LastHour' : undefined, isCluster ? 'cluster' : undefined);
             this.state.top[key] = data;
             this.broadcast({ type: 'top', server: key, data });
         } catch (_) {

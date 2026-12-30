@@ -466,8 +466,11 @@ function createApp(poller, updater) {
                     res.write(`data: ${JSON.stringify({ type: 'perf-series', server, data })}\n\n`);
                 }
             }
-            // Fetch all range data fresh on every SSE connect so the client
-            // never sees stale chart or top list data after reconnect.
+            // Send the range data that is still fresh and read the rest, so the client
+            // never sees stale chart or top list data after a reconnect.
+            for (const msg of poller.getRangeMessages()) {
+                res.write(`data: ${JSON.stringify(msg)}\n\n`);
+            }
             poller.refreshRangeData();
         } catch (err) {
             console.error('[stream] initial write failed:', err.message);
