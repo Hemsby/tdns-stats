@@ -688,16 +688,12 @@ async function listBlockedQueries(server) {
 
 module.exports = {
     resolveBlockedDomain,
-    resolveTxtBlockingReport,
     isBlockedName,
     listsFromBlockedResolve,
     listsFromReportStrings,
     listsForDomain,
-    collectBlockedLog,
     summarizeBlockedLog,
-    listBlockedQueries,
     redactListUrl,
-    redactSecrets,
     listDisplayName,
     parseBlockingReport,
     isBlockingReport,
@@ -705,11 +701,8 @@ module.exports = {
     collectTxtStrings,
     collectStringValues,
     extractDnsClientRecords,
-    cleanTxt,
     hageziNrdEnd,
     isLoopbackClient,
     clientIp,
-    COUNT_LIST_LIMITS,
-    NAMED_LISTS,
     __resetState,
 };

@@ -91,7 +91,7 @@ function viewerCount(data) {
 }
 
 function isUpdating(status) {
-    return status === 'updating' || status === 'restarting' || status === 'reconnecting';
+    return status === 'updating' || status === 'reconnecting';
 }
 
 /**
@@ -960,24 +960,8 @@ const App = (() => {
 
     function renderDomainCacheNode(node) {
         const statusClass = !node.ok ? 'domain-cache-node-error' : node.cached ? 'domain-cache-node-hit' : 'domain-cache-node-miss';
-        const statusBadgeClass = !node.ok
-            ? 'neutral'
-            : node.blockedLookup
-              ? node.cached
-                  ? 'danger'
-                  : 'success'
-              : node.cached
-                ? 'success'
-                : 'danger';
-        const statusText = !node.ok
-            ? 'Error'
-            : node.blockedLookup
-              ? node.cached
-                  ? 'Blocked'
-                  : 'Not blocked'
-              : node.cached
-                ? 'Cached'
-                : 'Not cached';
+        const statusBadgeClass = !node.ok ? 'neutral' : node.cached ? 'success' : 'danger';
+        const statusText = !node.ok ? 'Error' : node.cached ? 'Cached' : 'Not cached';
         const allRecords = collectCacheRecords(node);
         const records = allRecords.filter(r => !isDnssecRecordType(r.record));
 
@@ -1419,17 +1403,26 @@ const App = (() => {
         const cachePopHtml = cacheMax > 0 ? Math.round((cachedEntries / cacheMax) * 100) + '%' : formatNumber(cachedEntries);
         const cachePopLabel = cacheMax > 0 ? 'Cache Pop.' : 'Entries';
 
-        if (!perf) {
-            card.innerHTML = `<div class="server-card-header"><span class="server-card-name">${escapeHtml(node?.dnsServerDomain || name)}</span></div><div class="server-card-role"><span class="perf-section-label" title="Upstream recursive resolution times only. Cache hits, blocked, and authoritative responses are excluded.">Recursive RTT <span class="perf-section-unit">(ms)</span></span></div><div class="server-stats-grid server-stats-grid--rtt">${statMini('Median', '--', 'teal')}${statMini('Mean', '--', 'blue')}${statMini('P95', '--', 'yel')}${statMini('P99', '--', 'yel')}${statMini('Jitter', '--', 'ora')}</div><div class="server-card-role" style="margin-top:6px"><span class="perf-section-label">Cache</span></div><div class="server-stats-grid">${statMini('Hit Rate', formatPercent(statsHitRate), 'green')}${statMini('Miss Rate', formatPercent(statsHitRate !== null ? 100 - statsHitRate : null), 'red')}${statMini(cachePopLabel, cachePopHtml, 'teal')}${statMini('Impact', '--', 'pur')}</div>`;
-            return card;
-        }
+        // Without a sample the card shows dashes, and the hit rate comes from the counters.
+        const rtt = perf?.rtt || {};
+        const hitRate = perf ? perf.cache?.hitRate || 0 : statsHitRate;
+        const missRate = hitRate === null ? null : 100 - hitRate;
 
-        const rtt = perf.rtt || {};
-        const hitRate = perf.cache?.hitRate || 0;
-        const missRate = 100 - hitRate;
+        const rttStats = [
+            statMini('Median', formatMsBare(rtt.median), 'teal'),
+            statMini('Mean', formatMsBare(rtt.mean), 'blue'),
+            statMini('P95', formatMsBare(rtt.p95), 'yel'),
+            statMini('P99', formatMsBare(rtt.p99), 'yel'),
+            statMini('Jitter', formatMsBare(rtt.jitter), 'ora'),
+        ].join('');
+        const cacheStats = [
+            statMini('Hit Rate', formatPercent(hitRate), 'green'),
+            statMini('Miss Rate', formatPercent(missRate), 'red'),
+            statMini(cachePopLabel, cachePopHtml, 'teal'),
+            statMini('Impact', formatMs(perf?.impact), 'pur'),
+        ].join('');
 
-        card.innerHTML = `<div class="server-card-header"><span class="server-card-name">${escapeHtml(node?.dnsServerDomain || name)}</span></div><div class="server-card-role"><span class="perf-section-label" title="Upstream recursive resolution times only. Cache hits, blocked, and authoritative responses are excluded.">Recursive RTT <span class="perf-section-unit">(ms)</span></span></div><div class="server-stats-grid server-stats-grid--rtt">${statMini('Median', formatMsBare(rtt.median), 'teal')}${statMini('Mean', formatMsBare(rtt.mean), 'blue')}${statMini('P95', formatMsBare(rtt.p95), 'yel')}${statMini('P99', formatMsBare(rtt.p99), 'yel')}${statMini('Jitter', formatMsBare(rtt.jitter), 'ora')}</div><div class="server-card-role" style="margin-top:6px"><span class="perf-section-label">Cache</span></div><div class="server-stats-grid">${statMini('Hit Rate', formatPercent(hitRate), 'green')}${statMini('Miss Rate', formatPercent(missRate), 'red')}${statMini(cachePopLabel, cachePopHtml, 'teal')}${statMini('Impact', formatMs(perf.impact), 'pur')}</div>`;
-
+        card.innerHTML = `<div class="server-card-header"><span class="server-card-name">${escapeHtml(node?.dnsServerDomain || name)}</span></div><div class="server-card-role"><span class="perf-section-label" title="Upstream recursive resolution times only. Cache hits, blocked, and authoritative responses are excluded.">Recursive RTT <span class="perf-section-unit">(ms)</span></span></div><div class="server-stats-grid server-stats-grid--rtt">${rttStats}</div><div class="server-card-role" style="margin-top:6px"><span class="perf-section-label">Cache</span></div><div class="server-stats-grid">${cacheStats}</div>`;
         return card;
     }
 
@@ -1861,7 +1854,6 @@ const App = (() => {
             checked: 'Up to date',
             'update-available': 'Update available',
             updating: 'Updating...',
-            restarting: 'Service is restarting...',
             reconnecting: 'Reconnecting...',
             done: 'Update complete!',
             failed: 'Update failed, see the server log',

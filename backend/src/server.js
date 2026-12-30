@@ -859,10 +859,7 @@ function __resetState() {
 module.exports = {
     start,
     createApp,
-    getConfig,
     setConfig,
-    loadConfig,
-    configPathFromArgv,
     discoverServerApps,
     needsAppDiscovery,
     __setFetch,
