@@ -8,7 +8,7 @@
     "scripts": {
         "start": "node backend/src/server.js",
         "test": "npm run test:production && npm run test:mock",
-        "test:production": "node --test --test-timeout=30000 backend/tests/*.test.js frontend/tests/",
+        "test:production": "node --test --test-timeout=30000 backend/tests/*.test.js frontend/tests/*.test.js",
         "test:mock": "node --test --test-timeout=30000 backend/tests/mock/*.test.js",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
