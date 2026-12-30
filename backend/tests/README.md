@@ -21,6 +21,7 @@ node --test backend/tests/blocklists.test.js
 node --test backend/tests/poller.test.js
 node --test backend/tests/server.test.js
 node --test backend/tests/updater.test.js
+node --test backend/tests/deps.test.js
 node --test frontend/tests/app.test.js
 node --test frontend/tests/blocklists.test.js
 node --test frontend/tests/charts.test.js
@@ -49,6 +50,7 @@ Every test file covers one source file, and its name says which:
 | `backend/tests/poller.test.js` | `backend/src/poller.js` |
 | `backend/tests/server.test.js` | `backend/src/server.js` |
 | `backend/tests/updater.test.js` | `backend/src/updater.js` |
+| `backend/tests/deps.test.js` | `backend/src/deps.js` |
 | `frontend/tests/app.test.js` | `frontend/js/app.js` |
 | `frontend/tests/blocklists.test.js` | `frontend/js/blocklists.js` |
 | `frontend/tests/charts.test.js` | `frontend/js/charts.js` |

@@ -41,7 +41,7 @@ cd tdns-stats
 ### 2. Install dependencies
 
 ```bash
-npm install
+npm install --omit=dev
 ```
 
 ### 3. Configure
@@ -151,7 +151,7 @@ The dependencies are installed once, from the project root:
 
 ```bash
 cd /opt/tdns-stats
-npm install
+npm install --omit=dev
 ```
 
 Then enable and start the service:
@@ -234,6 +234,7 @@ All configuration lives in `config.yml` (see `config.example.yml` for a fully an
 | `servers[].ignoreSsl`    | `false`       | Skip TLS certificate verification                            |
 | `servers[].queryLogsApp` | auto-detect   | Name of the query log app on this server                     |
 | `servers[].color`        | auto-assigned | Colour for this server in the UI                             |
+| `serverColors`           | see below     | Order in which colours are auto-assigned to servers          |
 | `poll.statsInterval`     | `10`          | Seconds between stats refreshes                              |
 | `poll.feedInterval`      | `3`           | Seconds between live feed polls                              |
 | `poll.topInterval`       | `30`          | Seconds between top-list refreshes                           |
@@ -246,7 +247,7 @@ All configuration lives in `config.yml` (see `config.example.yml` for a fully an
 
 Available values for `servers[].color`: `blue`, `green`, `ora`, `teal`, `pur`, `yel`, `red`.
 
-If `color` is omitted, servers are auto-assigned colours by their position in the list.
+If `color` is omitted, servers are auto-assigned colours by their position in the list, in the order `blue`, `green`, `ora`, `pur`, `teal`, `yel`. Set `serverColors` to a list of colours to change that order.
 
 The colour is used to identify each server in the live feed when **All Servers** is selected, where entries from multiple servers are shown together. Each server name in the feed is highlighted in its assigned colour so you can tell at a glance which server handled each query.
 
@@ -316,8 +317,20 @@ Filters only apply to entries already in the live feed, not the entire count sho
 
 By default the backend polls every 3 seconds and asks Technitium for the 20 newest query log entries each cycle. Technitium returns only the top-N entries per request, so any queries that land faster than `pageSize / feedInterval` (about 6.7 qps with the defaults) overflow the request and are skipped that cycle.
 
-If your environment produces higher sustained rates or bursty peaks (e.g. an office first thing in the morning), increase `feed.pageSize` so the dashboard can keep up. There is no automatic tuning - raise the value if you notice entries missing from the feed, or if you see frequent `feed cursor reset` lines in the tdns-stats logs. Each Technitium query log app has a per-request cap, so profile before setting it to the maximum.
+If your environment produces higher sustained rates or bursty peaks (e.g. an office first thing in the morning), increase `feed.pageSize` so the dashboard can keep up. There is no automatic tuning - raise the value if you notice entries missing from the feed, or if you see frequent `feed cursor reset` lines in the tdns-stats logs (these only appear with `debug: true`). Each Technitium query log app has a per-request cap, so profile before setting it to the maximum.
 
 ## Themes
 
 The dashboard supports light, dark, and system themes. The preference is stored in the browser and applied on next load with no flash of unstyled content.
+
+## Development
+
+Install the dependencies including the lint and format tools, then run the checks from the project root:
+
+```bash
+npm install
+npm test
+npm run lint
+```
+
+The same checks run on GitHub for every push and pull request. See [backend/tests/README.md](backend/tests/README.md) for how the tests are organised and how to run the dashboard against a mock Technitium server.

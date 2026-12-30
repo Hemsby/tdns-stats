@@ -31,7 +31,7 @@ servers:
 # installed, the live feed and RTT metrics will not be available but all other stats will work.
 
 # Available colours: blue, green, ora, teal, pur, yel, red
-# If colour is omitted, servers are auto-assigned colours in the order listed above.
+# If colour is omitted, servers are auto-assigned colours in this order: blue, green, ora, pur, teal, yel.
 # The colour is used to identify each server in the live feed when All Servers is selected.
 
 poll:
