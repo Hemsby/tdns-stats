@@ -22,9 +22,9 @@
         "node-fetch": "^2.7.0"
     },
     "devDependencies": {
-        "eslint": "^9.39.5",
-        "eslint-config-prettier": "^10.1.8",
-        "globals": "^14.0.0",
+        "eslint": "^10.17.0",
+        "eslint-config-prettier": "^10.2.0",
+        "globals": "^17.15.1",
         "prettier": "^3.9.10"
     },
     "engines": {
