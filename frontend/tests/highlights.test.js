@@ -7,6 +7,10 @@ import { highlights, mainCause, median } from '../js/highlights.js';
 const chart = series => ({ datasets: Object.entries(series).map(([label, data]) => ({ label, data })) });
 const fill = (n, value) => Array(n).fill(value);
 
+/** Lookup times, one a minute, the last of them `age` minutes ago. */
+const lookups = (means, age = 0) =>
+    means.map((mean, i) => ({ t: new Date(Date.now() - (means.length - 1 - i + age) * 60000).toISOString(), mean }));
+
 /** A server on an ordinary hour. */
 function server(overrides = {}) {
     return {
@@ -15,7 +19,7 @@ function server(overrides = {}) {
         stats: { totalQueries: 6000, totalBlocked: 600, totalServerFailure: 5 },
         hour: chart({ Total: fill(60, 100) }),
         day: chart({ Blocked: fill(24, 600) }),
-        rtt: fill(30, 0).map(() => ({ mean: 20 })),
+        rtt: lookups(fill(30, 20)),
         ...overrides,
     };
 }
@@ -73,8 +77,9 @@ test.describe('frontend/js/highlights.js', () => {
         assert.deepEqual(texts([server({ stats: { totalQueries: 1000, totalServerFailure: 120 } })]), [
             '12% of the queries to ns1 failed in the last hour',
         ]);
-        const rtt = [...fill(25, 0).map(() => ({ mean: 20 })), ...fill(5, 0).map(() => ({ mean: 200 }))];
-        assert.match(texts([server({ rtt })])[0], /^Recursive lookups on ns1 are slow: 200.*usually 20/);
+        const means = [...fill(25, 20), ...fill(5, 200)];
+        assert.match(texts([server({ rtt: lookups(means) })])[0], /^Recursive lookups on ns1 are slow: 200.*usually 20/);
+        assert.match(texts([server({ rtt: lookups(means, 30) })])[0], /^Nothing unusual/, 'slow lookups that are over');
     });
 
     test.it('names the client behind it only when one stands out', () => {

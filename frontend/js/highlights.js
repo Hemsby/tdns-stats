@@ -21,6 +21,7 @@ const MIN_BLOCKED_PER_HOUR = 100;
 const MIN_FAILURES = 20;
 const FAILURE_SHARE = 0.05;
 const SLOW_MS = 100;
+const RTT_MAX_AGE = 10 * 60000;
 const MIN_DAY_BUCKETS = 6;
 const MAX_LINES = 3;
 
@@ -79,9 +80,11 @@ function failureLine({ label, stats }) {
     return { level: 'warn', text: `${percent(failed, total)}% of the queries to ${label} failed in the last hour` };
 }
 
-function slowLine({ label, rtt }) {
+function slowLine({ label, rtt }, now) {
     const means = (rtt || []).map(p => p.mean);
     if (means.length < RECENT * 3) return null;
+    // Only minutes with a recursive lookup have a point, so the last ones can be old.
+    if (now - Date.parse(rtt[rtt.length - RECENT].t) > RTT_MAX_AGE) return null;
     const recent = median(means.slice(-RECENT));
     const usual = median(means.slice(0, -RECENT));
     if (recent < SLOW_MS || usual <= 0 || recent < usual * JUMP) return null;
@@ -117,15 +120,16 @@ function offlineLine(servers) {
  * overall  - the same for all of them together, or null when there is no total
  * queries  - the queries the page has seen in the last ten minutes
  * nameOf   - the name to show for a client address
+ * now      - the current time
  */
-export function highlights({ servers, overall, queries = [], nameOf = id => id }) {
+export function highlights({ servers, overall, queries = [], nameOf = id => id, now = Date.now() }) {
     const lines = [offlineLine(servers)];
     const online = servers.filter(s => !s.offline);
 
     // The volume is judged for the whole when there is one, so one event does
     // not show up once per server.
     const volume = overall ? [overall] : online;
-    for (const s of online) lines.push(failureLine(s), slowLine(s));
+    for (const s of online) lines.push(failureLine(s), slowLine(s, now));
     for (const s of volume) lines.push(trafficLine(s), blockedLine(s));
     if (overall) {
         // A server that has gone silent is hidden in the total.

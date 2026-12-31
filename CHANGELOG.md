@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Top Stats for the longer time ranges stays up to date when two people view different servers.
 - A paused live feed stays as it was after the page has been idle.
 - The cache search no longer shows the result of a search that was cleared or replaced.
+- The slow lookup highlight goes away once the slow lookups are over.
 
 ## [3.0.1] - 2026-12-31
 
