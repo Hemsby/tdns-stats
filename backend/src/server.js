@@ -203,13 +203,16 @@ function redactBlockedMeta(value) {
     return value;
 }
 
-function summarizeCache(data) {
-    const zones = Array.isArray(data?.zones) ? data.zones : [];
-    const directRecords = Array.isArray(data?.records) ? data.records : [];
+function summarizeCache(data, domain) {
+    // A name without records of its own is not cached. Technitium then lists the names below
+    // it, and when there is only one it answers for that name instead.
+    const other = data?.domain != null && normalizeDomain(data.domain) !== domain;
+    const zones = !other && Array.isArray(data?.zones) ? data.zones : [];
+    const directRecords = !other && Array.isArray(data?.records) ? data.records : [];
     const recordCount = zones.reduce((sum, z) => sum + (Array.isArray(z.records) ? z.records.length : 0), directRecords.length);
 
     return {
-        cached: zones.length > 0 || directRecords.length > 0,
+        cached: recordCount > 0,
         zoneCount: zones.length,
         recordCount,
         zones,
@@ -565,7 +568,7 @@ function createApp(poller, updater) {
                       };
                       try {
                           const data = await listCache(server, domain);
-                          return { ...target, ok: true, ...summarizeCache(data) };
+                          return { ...target, ok: true, ...summarizeCache(data, domain) };
                       } catch (e) {
                           return {
                               ...target,

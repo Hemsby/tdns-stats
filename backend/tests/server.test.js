@@ -168,6 +168,34 @@ test.describe('backend/src/server.js', () => {
             assert.equal(missing.body.results[0].recordCount, 0);
         });
 
+        test.it('does not take a name below the domain for the domain itself', async t => {
+            const record = name => ({ [name]: [{ name, type: 'A', ttl: '300 (5 mins)', rData: { ipAddress: '93.184.216.34' } }] });
+            const technitium = await createTechnitiumServer({
+                cache: {
+                    names: {
+                        // The server walks down to a name that is on its own.
+                        ...record('www.wikipedia.org'),
+                        // It stops where there is more than one.
+                        ...record('api.github.com'),
+                        ...record('www.github.com'),
+                    },
+                },
+            }).start();
+            t.after(() => technitium.stop());
+
+            const { app } = makeApp({ config: { servers: [{ name: 'ns1', url: technitium.url, token: 't' }] } });
+            const api = await listen(app);
+            t.after(() => api.close());
+
+            const cookie = await api.cookie();
+            for (const domain of ['wikipedia.org', 'github.com']) {
+                const { body } = await api.get(`/api/cache/search?domain=${domain}`, { cookie });
+                assert.equal(body.results[0].ok, true, domain);
+                assert.equal(body.results[0].cached, false, domain);
+                assert.equal(body.results[0].recordCount, 0, domain);
+            }
+        });
+
         test.it('rejects a domain the cache search cannot work with', async t => {
             const { app } = makeApp();
             const api = await listen(app);
