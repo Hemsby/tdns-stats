@@ -39,6 +39,11 @@ export function normalizeClient(value) {
         .toLowerCase();
 }
 
+/** Whether a query was blocked, by the DNS server itself or by the one it forwards to. */
+export function isBlocked(entry) {
+    return (entry.responseType || '').includes('Blocked');
+}
+
 /** A count, shortened the way the cards show it. */
 export function formatNumber(n) {
     if (n >= 1000000) return parseFloat((n / 1000000).toFixed(1)) + 'M';

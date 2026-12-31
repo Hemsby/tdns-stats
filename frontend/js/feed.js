@@ -8,7 +8,7 @@
  */
 
 import { Log } from './log.js';
-import { escapeHtml, normalizeDomain, normalizeClient, CLIENT_ICON } from './helpers.js';
+import { escapeHtml, isBlocked, normalizeDomain, normalizeClient, CLIENT_ICON } from './helpers.js';
 import { Selection } from './selection.js';
 
 const Feed = (() => {
@@ -215,7 +215,7 @@ const Feed = (() => {
             if (serverFilter !== 'all' && e._server !== serverFilter) return false;
             if (filters.size > 0) {
                 // Determine what this entry "is" based on our priority logic.
-                let entryType = e.responseType;
+                let entryType = isBlocked(e) ? 'Blocked' : e.responseType;
                 const rcode = (e.rcode || '').toLowerCase().replace(/\s+/g, '');
 
                 if (entryType !== 'Blocked') {
@@ -257,9 +257,9 @@ const Feed = (() => {
             const w = Math.ceil(getTextCtx().measureText(srvName).width + srvName.length * 0.2) + 8;
             if (w > maxSrvW) maxSrvW = w;
 
-            let badgeText = e.responseType || 'Unknown';
+            let badgeText = isBlocked(e) ? 'Blocked' : e.responseType || 'Unknown';
             const rcode = (e.rcode || '').toLowerCase().replace(/\s+/g, '');
-            if (e.responseType !== 'Blocked') {
+            if (!isBlocked(e)) {
                 if (rcode === 'nxdomain') badgeText = 'NX Domain';
                 else if (rcode === 'serverfailure') badgeText = 'ServFail';
                 else if (rcode === 'refused') badgeText = 'Refused';
@@ -278,7 +278,7 @@ const Feed = (() => {
 
             const clientValue = normalizeClient(e.clientIpAddress);
             const domainValue = normalizeDomain(e.qname);
-            const domainKind = e.responseType === 'Blocked' ? 'blocked' : 'domains';
+            const domainKind = isBlocked(e) ? 'blocked' : 'domains';
             const filters = Selection.getFilters();
             const domainSelected = filters.domains.has(domainValue) || filters.blocked.has(domainValue);
             const clientSelected = filters.clients.has(clientValue);
@@ -316,8 +316,8 @@ const Feed = (() => {
     function rowClass(e) {
         if (!e) return '';
 
-        // 1. Priority: a response type of 'Blocked' is always red.
-        if (e.responseType === 'Blocked') return 'blocked';
+        // 1. Priority: a blocked query is always red.
+        if (isBlocked(e)) return 'blocked';
 
         // 2. Secondary: check the RCODE for NXDOMAIN, Server Failure or Refused.
         const rcode = (e.rcode || '').toLowerCase().replace(/\s+/g, '');

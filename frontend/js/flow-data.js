@@ -7,7 +7,7 @@
  * Nothing in here touches the page, so it can be checked on its own.
  */
 
-import { normalizeClient } from './helpers.js';
+import { isBlocked, normalizeClient } from './helpers.js';
 
 /** How far back the counts on the map go. */
 export const FLOW_WINDOW_MS = 10 * 60 * 1000;
@@ -35,8 +35,8 @@ export const OUTCOMES = [
  * then where the answer came from.
  */
 export function outcomeOf(entry) {
+    if (isBlocked(entry)) return 'Blocked';
     const type = entry.responseType || '';
-    if (type.includes('Blocked')) return 'Blocked';
     const rcode = (entry.rcode || '').toLowerCase().replace(/\s+/g, '');
     if (rcode === 'nxdomain') return 'NX Domain';
     if (rcode === 'serverfailure' || rcode === 'refused' || type === 'Dropped') return 'Failed';

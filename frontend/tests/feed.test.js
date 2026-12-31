@@ -157,6 +157,15 @@ test.describe('frontend/js/feed.js', () => {
                 [3],
             );
 
+            // So is one that was blocked by the server the query was forwarded to.
+            reset('upstream');
+            Feed.add('upstream', [
+                row({ rowNumber: 1, responseType: 'UpstreamBlocked', rcode: 'NxDomain' }),
+                row({ rowNumber: 2, responseType: 'UpstreamBlockedCached', rcode: 'NoError' }),
+            ]);
+            assert.equal(Feed.filterEntries('upstream', new Set(['Blocked'])).length, 2);
+            assert.equal(Feed.filterEntries('upstream', new Set(['NxDomain'])).length, 0);
+
             // The rows that do not match the selection are left out.
             reset('selected');
             Feed.add('selected', [row({ rowNumber: 1, qname: 'mail.google.com' }), row({ rowNumber: 2, qname: 'api.github.com' })]);

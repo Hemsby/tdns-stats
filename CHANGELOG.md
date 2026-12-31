@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The Last Week and Last Month charts now show the right dates; they were one day late.
 - The chart no longer shows the lines of another server when the chosen server is offline.
 - Top Stats keeps its last list when a DNS server fails to answer once.
+- Queries blocked by an upstream server now count as blocked in the live feed.
 
 ## [3.0.0] - 2026-12-30
 
