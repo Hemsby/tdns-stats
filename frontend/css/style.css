@@ -2964,8 +2964,8 @@ main {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(5, 8, 13, 0.65);
-    backdrop-filter: blur(4px);
+    /* No blur here: with the spinner turning, it is redrawn for every frame. */
+    background: rgba(5, 8, 13, 0.85);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2987,15 +2987,16 @@ main {
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
+/* The backdrop is dark in both themes, so the text is always light. */
 .update-overlay-text {
     font-size: 18px;
-    color: var(--text);
+    color: #dce8f5;
     font-weight: 500;
     letter-spacing: 0.5px;
 }
 .update-overlay-subtext {
     font-size: 12px;
-    color: var(--text-dim);
+    color: #7aa4c0;
     letter-spacing: 0.2px;
 }
 

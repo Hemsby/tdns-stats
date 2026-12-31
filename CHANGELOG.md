@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The update screen no longer uses a lot of CPU on computers without a graphics card.
+- The text on the update screen is easy to read in the light theme.
+
 ## [3.0.2] - 2026-12-31
 
 ### Fixed
