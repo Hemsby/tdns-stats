@@ -464,6 +464,10 @@ function createApp(poller, updater) {
                 res.write(`data: ${JSON.stringify({ type: 'top', server, data })}\n\n`);
             }
         }
+        // The first page gets its rows from the poll that resume starts.
+        if (clients.size > 1) {
+            for (const msg of poller.getFeedMessages()) res.write(`data: ${JSON.stringify(msg)}\n\n`);
+        }
         if (clients.size === 1) await poller.resume();
         if (!clients.has(res)) return;
 

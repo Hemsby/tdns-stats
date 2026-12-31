@@ -27,6 +27,7 @@ function makeApp(options = {}) {
             calls.push('resume');
             await options.firstPoll;
         },
+        getFeedMessages: () => options.feedMessages ?? [],
         getRangeMessages: () => options.rangeMessages ?? [],
         refreshRangeData: () => calls.push('refreshRangeData'),
         setWatchedServer: name => calls.push(`watch:${name}`),

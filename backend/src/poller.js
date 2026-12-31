@@ -62,6 +62,7 @@ class Poller {
         this.state.rttSeries = {}; // serialized mean-recursive-RTT history per server + __cluster
         this.rttHistory = {}; // source of truth: key -> Map(minuteISO -> { mean, n })
         this.feedCursors = {};
+        this.recentFeed = {}; // the newest rows of each server, for a page that opens later
         this._feedPollBusy = new Set();
         this.clusterServer = null;
         this._watchedServer = null;
@@ -133,6 +134,9 @@ class Poller {
     async resume() {
         if (this._dashboardRunning) return;
         const generation = ++this._resumeGeneration;
+        // Nobody saw the rows before this, so the first poll sends the newest ones again.
+        this.feedCursors = {};
+        this.recentFeed = {};
         await this._pollDashboard();
         if (generation !== this._resumeGeneration) return;
         this._startDashboardTimers();
@@ -366,6 +370,11 @@ class Poller {
         await Promise.allSettled(tasks);
     }
 
+    /** The newest rows of each server, for a page that opens while another one is already open. */
+    getFeedMessages() {
+        return Object.entries(this.recentFeed).map(([server, data]) => ({ type: 'feed', server, data, cursorReset: false }));
+    }
+
     async _pollOneFeed(server) {
         const logs = await this.technitium.getQueryLogs(server, this.cfg.feedPageSize);
         if (!logs) return;
@@ -386,6 +395,8 @@ class Poller {
             const dt = toMs(b) - toMs(a);
             return dt !== 0 ? dt : (b.rowNumber ?? 0) - (a.rowNumber ?? 0);
         });
+
+        this.recentFeed[server.name] = entries;
 
         const cursor = this.feedCursors[server.name];
         let cursorReset = false;

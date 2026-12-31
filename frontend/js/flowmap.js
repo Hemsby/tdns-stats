@@ -59,7 +59,7 @@ const FlowMap = (() => {
     let history = []; // the queries of the last ten minutes that have been shown
     let queue = []; // queries waiting for their turn, with the time they are due
     const seenServers = new Set();
-    const restored = new Map(); // server -> the newest query a reload brought back
+    const newest = new Map(); // server -> the time of its newest query
     let sampledAt = 0;
 
     let active = false;
@@ -121,6 +121,8 @@ const FlowMap = (() => {
     function setConnected(value) {
         if (value === connected) return;
         connected = value;
+        // After a reconnect the servers send their newest rows again.
+        if (!connected) seenServers.clear();
         if (active) refresh();
     }
 
@@ -147,9 +149,10 @@ const FlowMap = (() => {
     function add(server, entries, cursorReset) {
         // After a reset the servers send rows the map has already counted.
         if (cursorReset) return;
-        // The first rows after a reload can include ones that were counted before it.
-        const flow = toFlow(server, entries).filter(e => !(e.t <= restored.get(server)));
-        restored.delete(server);
+        // The first rows after a reload or a reconnect can include ones that were counted before it.
+        const counted = seenServers.has(server) ? undefined : newest.get(server);
+        const flow = toFlow(server, entries).filter(e => !(e.t <= counted));
+        for (const e of flow) newest.set(server, Math.max(e.t, newest.get(server) || 0));
         const now = Date.now();
         if (seenServers.has(server) && entries.length >= pageSize) sampledAt = now;
         seenServers.add(server);
@@ -199,7 +202,7 @@ const FlowMap = (() => {
             history = [];
         }
         history = recent();
-        for (const e of history) restored.set(e.server, Math.max(e.t, restored.get(e.server) || 0));
+        for (const e of history) newest.set(e.server, Math.max(e.t, newest.get(e.server) || 0));
     }
 
     /** Counts whatever is still waiting, for when nobody is watching it move. */

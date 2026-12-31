@@ -129,6 +129,38 @@ test.describe('backend/src/poller.js', () => {
         });
     });
 
+    test.describe('feed for a page that opens later', () => {
+        const ns1 = { name: 'ns1' };
+        const rowsOf = broadcasts => feedMessages(broadcasts).flatMap(b => b.data.map(e => e.rowNumber));
+
+        test.it('sends the newest rows again after the last page was closed', async t => {
+            const entries = [row(2, '2026-01-01T00:00:02Z'), row(1, '2026-01-01T00:00:01Z')];
+            const { poller, broadcasts } = makePoller(mockTechnitium({ getQueryLogs: async () => ({ entries }) }), [ns1]);
+            t.after(() => poller.pause());
+
+            await poller.resume();
+            assert.deepEqual(rowsOf(broadcasts), [2, 1]);
+
+            poller.pause();
+            broadcasts.length = 0;
+            await poller.resume();
+            assert.deepEqual(rowsOf(broadcasts), [2, 1]);
+        });
+
+        test.it('has the newest rows ready for a second page', async () => {
+            const entries = [row(1, '2026-01-01T00:00:01Z')];
+            const { poller } = makePoller(mockTechnitium({ getQueryLogs: async () => ({ entries: [...entries] }) }), [ns1]);
+
+            assert.deepEqual(poller.getFeedMessages(), []);
+            await poller._pollOneFeed(ns1);
+            entries.unshift(row(2, '2026-01-01T00:00:02Z'));
+            await poller._pollOneFeed(ns1);
+            await poller._pollOneFeed(ns1);
+
+            assert.deepEqual(rowsOf(poller.getFeedMessages()), [2, 1]);
+        });
+    });
+
     test.describe('top lists', () => {
         test.it('keeps the lists it could read when one of them fails', async () => {
             const tech = mockTechnitium({

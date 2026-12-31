@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Top Stats keeps its last list when a DNS server fails to answer once.
 - Queries blocked by an upstream server now count as blocked in the live feed.
 - The Cluster view and the chosen feed server stay in place when the main server of the cluster goes down.
+- The live feed shows the newest queries right after a page reload.
 
 ## [3.0.0] - 2026-12-30
 
