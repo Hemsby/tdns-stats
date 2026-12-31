@@ -3013,6 +3013,243 @@ main {
     letter-spacing: 0.2px;
 }
 
+/* ---- Opening animation (js/splash.js) ---- */
+.splash {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, var(--bg-hover), var(--bg) 60%);
+    text-align: center;
+    cursor: pointer;
+    transition: opacity 0.5s ease;
+}
+/* No scrollbar beside it, but its space is kept so the page does not shift. */
+:root:has(.splash) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+.splash-out {
+    opacity: 0;
+    pointer-events: none;
+}
+.splash-logo {
+    width: min(220px, 34vh, 50vw);
+    aspect-ratio: 1;
+    overflow: visible;
+    color: var(--accent-blue);
+}
+.splash-wire {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 0.12;
+    animation: splashWire 2.2s both;
+}
+/* The gaps in the dashes are longer than the path, or the next dash shows at its end. */
+.splash-stream {
+    fill: none;
+    stroke-width: 0.5;
+    stroke-dasharray: 0.12 2;
+    animation: splashStream 0.7s cubic-bezier(0.4, 0.1, 0.7, 0.9) both;
+}
+.splash-ping {
+    fill: none;
+    stroke-width: 0.4;
+    animation: splashPing 0.6s ease-out both;
+}
+.splash-server {
+    fill: currentColor;
+    transform-origin: 12px 12px;
+    animation: splashPop 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+/* The query, its trail and the mask that uncovers the tail move as one. */
+.splash-query,
+.splash-trail,
+.splash-reveal {
+    animation-duration: 1.15s;
+    animation-delay: 0.9s;
+    animation-timing-function: cubic-bezier(0.35, 0.1, 0.6, 0.9);
+    animation-fill-mode: both;
+}
+.splash-query {
+    fill: currentColor;
+    animation-name: splashTravel;
+}
+.splash-trail {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-dasharray: 0.16 2;
+    opacity: 0.5;
+    animation-name: splashTrail;
+}
+.splash-reveal {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 7.5;
+    stroke-dasharray: 1 2;
+    animation-name: splashReveal;
+}
+.splash-tail {
+    fill: currentColor;
+}
+.splash-block {
+    fill: none;
+    stroke: var(--accent-red);
+    stroke-width: 5;
+    transform-origin: 12px 12px;
+    animation:
+        splashBlock 0.3s 1.6s cubic-bezier(0.2, 1.7, 0.4, 1) both,
+        splashHit 0.4s 2.03s ease-out;
+}
+.splash-spark {
+    fill: var(--accent-red);
+    animation: splashSpark 0.7s 2.03s ease-out both;
+}
+.splash-name {
+    margin-top: 28px;
+    font-size: clamp(22px, 4.6vw, 44px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.splash-word {
+    display: inline-block;
+    white-space: nowrap;
+}
+.splash-word span {
+    display: inline-block;
+    animation: splashLetter 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.splash-line {
+    margin-top: 8px;
+    font-size: 16px;
+    color: var(--text-muted);
+    animation: fadeIn 0.5s 2.4s both;
+}
+.splash-version {
+    margin-top: 22px;
+    padding: 4px 12px;
+    border: 1px solid var(--accent-blue);
+    border-radius: 4px;
+    background: var(--accent-blue-bg);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--accent-blue);
+    animation: fadeIn 0.5s 2.5s both;
+}
+/* Keeps its space until the version is known. */
+.splash-version:empty {
+    visibility: hidden;
+}
+.splash-version:empty::before {
+    content: 'v';
+}
+@keyframes splashWire {
+    0%,
+    100% {
+        opacity: 0;
+    }
+    25%,
+    60% {
+        opacity: 1;
+    }
+}
+@keyframes splashStream {
+    0% {
+        stroke-dashoffset: 0.12;
+    }
+    99% {
+        opacity: 1;
+    }
+    100% {
+        stroke-dashoffset: -0.88;
+        opacity: 0;
+    }
+}
+@keyframes splashPing {
+    0% {
+        r: 2.8px;
+        opacity: 0;
+    }
+    1% {
+        opacity: 0.9;
+    }
+    100% {
+        r: 7px;
+        opacity: 0;
+    }
+}
+@keyframes splashPop {
+    from {
+        transform: scale(0);
+    }
+}
+@keyframes splashTravel {
+    from {
+        offset-distance: 0%;
+    }
+    to {
+        offset-distance: 100%;
+    }
+}
+@keyframes splashTrail {
+    from {
+        stroke-dashoffset: 0.16;
+    }
+    70% {
+        opacity: 0.5;
+    }
+    to {
+        stroke-dashoffset: -0.84;
+        opacity: 0;
+    }
+}
+@keyframes splashReveal {
+    from {
+        stroke-dashoffset: 1;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes splashBlock {
+    from {
+        transform: scale(1.7);
+        opacity: 0;
+    }
+}
+@keyframes splashHit {
+    30% {
+        transform: rotate(7deg);
+    }
+}
+@keyframes splashSpark {
+    0% {
+        opacity: 0;
+    }
+    1% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate(var(--x), var(--y));
+        opacity: 0;
+    }
+}
+@keyframes splashLetter {
+    from {
+        transform: translateY(-20px);
+        opacity: 0;
+    }
+}
+
 /* ---- Single-server tab: hide feed-server column ---- */
 .feed-panel[data-tab-type='single'] .feed-server {
     display: none;

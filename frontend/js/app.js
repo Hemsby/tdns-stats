@@ -2125,6 +2125,7 @@ const App = (() => {
             const res = await fetch('/api/version');
             const data = await res.json();
             if (data.version) {
+                window.TdnsSplash?.version(data.version);
                 state.updaterEnabled = data.updaterEnabled;
                 document.getElementById('versionPill').textContent = 'v' + data.version;
                 showNodeNotice(data);

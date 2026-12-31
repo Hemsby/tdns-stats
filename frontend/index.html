@@ -16,11 +16,7 @@
             href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
             rel="stylesheet"
         />
-        <link
-            rel="icon"
-            type="image/svg+xml"
-            href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2358a6ff' stroke-width='2'><circle cx='12' cy='12' r='10'/><circle cx='12' cy='12' r='4'/><line x1='12' y1='2' x2='12' y2='6'/><line x1='12' y1='18' x2='12' y2='22'/><line x1='2' y1='12' x2='6' y2='12'/><line x1='18' y1='12' x2='22' y2='12'/></svg>"
-        />
+        <link rel="icon" type="image/svg+xml" href="icons/logo.svg" />
         <link rel="apple-touch-icon" href="icons/icon-180.png" />
         <link rel="manifest" href="manifest.webmanifest" />
         <meta name="theme-color" content="#0b1222" media="(prefers-color-scheme: dark)" />
@@ -30,16 +26,19 @@
         <script src="js/theme.js"></script>
     </head>
     <body>
+        <!-- Covers the page before the first paint when the dashboard is opened; see js/splash.js. -->
+        <script src="js/splash.js"></script>
         <div class="navbar">
             <header class="topbar">
                 <a class="topbar-brand" href="https://github.com/Hemsby/tdns-stats" target="_blank" rel="noopener" title="View on GitHub">
-                    <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <circle cx="12" cy="12" r="10" />
-                        <circle cx="12" cy="12" r="4" />
-                        <line x1="12" y1="2" x2="12" y2="6" />
-                        <line x1="12" y1="18" x2="12" y2="22" />
-                        <line x1="2" y1="12" x2="6" y2="12" />
-                        <line x1="18" y1="12" x2="22" y2="12" />
+                    <svg class="brand-icon" viewBox="0 0 24 24">
+                        <path
+                            fill="currentColor"
+                            d="M21.61 13.35C21.32 16.02 19.87 18.6 17.64 20.23C15.41 21.87 12.44 22.55 9.66 21.99C6.87 21.43 4.3 19.64 2.8 17.14C1.29 14.64 0.88 11.46 1.73 8.58C2.59 5.71 4.72 3.2 7.49 1.86L9.52 6.43C7.94 7.03 6.59 8.34 5.95 9.99C5.3 11.63 5.37 13.59 6.19 15.25C7 16.9 8.57 18.23 10.42 18.76C12.27 19.29 14.38 19.01 16.08 17.96C17.78 16.9 19.05 15.09 19.43 13.04A1.1 1.1 0 0 1 21.61 13.35Z"
+                        />
+                        <circle fill="currentColor" cx="8.5" cy="4.14" r="2.5" />
+                        <circle fill="currentColor" cx="12" cy="12" r="2.8" />
+                        <path fill="none" stroke="var(--accent-red)" stroke-width="5" d="M14.08 3.66A8.6 8.6 0 0 1 19.73 8.23" />
                     </svg>
                     <span class="brand-name">Technitium Statistics</span>
                 </a>

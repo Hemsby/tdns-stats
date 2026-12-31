@@ -34,9 +34,9 @@ module.exports = [
         rules: { ...correctness, ...prettierConfig.rules },
     },
     {
-        // The theme script is a plain script in the head so it runs before the
+        // The theme and splash scripts are plain scripts so they run before the
         // first paint. A module would be deferred and too late.
-        files: ['frontend/js/theme.js'],
+        files: ['frontend/js/theme.js', 'frontend/js/splash.js'],
         languageOptions: {
             ecmaVersion: 2022,
             sourceType: 'script',
