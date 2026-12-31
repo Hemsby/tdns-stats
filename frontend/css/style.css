@@ -879,8 +879,52 @@ main {
     box-shadow: 0 0 16px rgba(34, 211, 238, 0.04);
 }
 .server-card.offline {
-    opacity: 0.45;
-    border-color: rgba(248, 113, 113, 0.25);
+    border-color: var(--accent-red);
+}
+.server-card.offline .card-badge {
+    color: var(--accent-red);
+    background: var(--accent-red-bg);
+    border-color: transparent;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.offline-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 0 14px;
+    text-align: center;
+}
+.offline-icon {
+    width: 72px;
+    margin-bottom: 6px;
+    fill: none;
+    stroke-linecap: round;
+}
+.offline-icon-server {
+    stroke: var(--text-dim);
+    stroke-width: 2.5;
+}
+.offline-icon-badge {
+    fill: var(--accent-red);
+    stroke: var(--bg-card);
+    stroke-width: 3;
+}
+.offline-icon-cross {
+    stroke: var(--bg-card);
+    stroke-width: 3;
+}
+.offline-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--accent-red);
+}
+.offline-reason {
+    font-size: 12px;
+    color: var(--text-muted);
 }
 .server-card-header {
     display: flex;

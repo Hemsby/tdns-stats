@@ -9,6 +9,7 @@ import {
     formatNumber,
     formatPercent,
     relativeTime,
+    offlineReason,
     formatMs,
     formatMsBare,
     safeUrl,
@@ -75,6 +76,17 @@ test.describe('frontend/js/helpers.js', () => {
             assert.equal(relativeTime('0001-01-01T00:00:00'), '');
             assert.equal(relativeTime('1970-01-01T00:00:00Z'), '');
             assert.equal(relativeTime('no date'), '');
+        });
+
+        test.it('says in plain words why a server is offline', () => {
+            const request = 'request to https://ns1.home.arpa:53443/api failed, reason: ';
+            assert.equal(offlineReason(request + 'connect ECONNREFUSED 10.0.0.2:53443'), 'The connection was refused');
+            assert.equal(offlineReason(request + 'getaddrinfo ENOTFOUND ns1.home.arpa'), 'The host name was not found');
+            assert.equal(offlineReason(request + 'unable to verify the first certificate'), 'The certificate is not trusted');
+            assert.equal(offlineReason('The user aborted a request.'), 'No answer in time');
+            assert.equal(offlineReason('HTTP 500'), 'It answered with error 500');
+            assert.equal(offlineReason('something else'), 'It is not answering');
+            assert.equal(offlineReason(undefined), 'It is not answering');
         });
 
         test.it('shows a dash when there is nothing to show', () => {

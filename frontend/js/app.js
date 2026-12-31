@@ -24,6 +24,7 @@ import {
     formatMs,
     formatMsBare,
     relativeTime,
+    offlineReason,
     safeUrl,
     normalizeClient,
     normalizeDomain,
@@ -35,6 +36,10 @@ import {
 
 const TOP_BLOCKLIST_ICON =
     '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 1.5 2.5 3.4v4.2c0 3.1 2.2 5.8 5.5 7 3.3-1.2 5.5-3.9 5.5-7V3.4L8 1.5z"/></svg>';
+
+// A server with a cross on it.
+const OFFLINE_ICON =
+    '<svg class="offline-icon" viewBox="0 0 72 60" aria-hidden="true"><g class="offline-icon-server"><rect x="6" y="6" width="54" height="19" rx="4"/><rect x="6" y="31" width="54" height="19" rx="4"/><path d="M15 15.5h.01M23 15.5h.01M15 40.5h.01M23 40.5h.01"/><path d="M38 15.5h13M38 40.5h6"/></g><circle class="offline-icon-badge" cx="57" cy="45" r="12"/><path class="offline-icon-cross" d="m52.5 40.5 9 9m0-9-9 9"/></svg>';
 
 // ---- Message state ---------------------------------------------------------------
 // The decisions the messages from the server make, kept apart from the drawing
@@ -1181,7 +1186,7 @@ const App = (() => {
         card.className = 'server-card' + (node?.error ? ' offline' : '');
 
         if (!node || node.error) {
-            card.innerHTML = cardHeader(name, 'offline', 'color:var(--accent-red)');
+            card.innerHTML = `${cardHeader(name, 'Offline')}<div class="offline-body">${OFFLINE_ICON}<div class="offline-title">Server offline</div><div class="offline-reason">${escapeHtml(offlineReason(node?.error))}</div></div>`;
             return card;
         }
 
@@ -1211,8 +1216,8 @@ const App = (() => {
      * The cluster card, the server cards and the performance card all start with
      * the same header, so it is built once.
      */
-    function cardHeader(name, badge, badgeStyle) {
-        return `<div class="server-card-header"><span class="server-card-name">${escapeHtml(name)}</span><span class="card-badge"${badgeStyle ? ` style="${badgeStyle}"` : ''}>${badge}</span></div>`;
+    function cardHeader(name, badge) {
+        return `<div class="server-card-header"><span class="server-card-name">${escapeHtml(name)}</span><span class="card-badge">${badge}</span></div>`;
     }
 
     function cardStats(st, server) {

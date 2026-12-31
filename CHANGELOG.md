@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - Cache & Blocked has a new icon, so it no longer looks like the jump box.
+- The card of an offline server is easy to read and shows why the server is offline.
 
 ### Fixed
 

@@ -80,6 +80,20 @@ export function formatMsBare(n) {
     return String(parseFloat(n.toFixed(n < 100 ? 1 : 0)));
 }
 
+/** Why a server is offline, in plain words. The error is the one the last poll of it ended with. */
+export function offlineReason(error) {
+    const text = String(error || '');
+    if (/ECONNREFUSED/.test(text)) return 'The connection was refused';
+    if (/abort|timed? ?out/i.test(text)) return 'No answer in time';
+    if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'The host name was not found';
+    if (/EHOSTUNREACH|ENETUNREACH/.test(text)) return 'The network cannot reach it';
+    if (/certificate/i.test(text)) return 'The certificate is not trusted';
+    if (/invalid token/i.test(text)) return 'The API token was not accepted';
+    const status = /^HTTP (\d+)$/.exec(text);
+    if (status) return `It answered with error ${status[1]}`;
+    return 'It is not answering';
+}
+
 /** How long ago a timestamp was, the short way, or an empty string for a time that was never set. */
 export function relativeTime(isoStr) {
     const at = new Date(isoStr).getTime();
