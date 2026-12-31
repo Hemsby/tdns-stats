@@ -46,7 +46,8 @@ export function isBlocked(entry) {
 
 /** A count, shortened the way the cards show it. */
 export function formatNumber(n) {
-    if (n >= 1000000) return parseFloat((n / 1000000).toFixed(1)) + 'M';
+    // From where it would round up to 1000K.
+    if (n >= 999950) return parseFloat((n / 1000000).toFixed(1)) + 'M';
     if (n >= 1000) return parseFloat((n / 1000).toFixed(1)) + 'K';
     return String(n);
 }
@@ -69,7 +70,7 @@ export function formatPercent(n) {
 /** A duration, the way the cards show it. */
 export function formatMs(n) {
     if (n == null) return '--';
-    if (n >= 1000) return parseFloat((n / 1000).toFixed(2)) + 's';
+    if (n >= 999.95) return parseFloat((n / 1000).toFixed(2)) + 's';
     return parseFloat(n.toFixed(1)) + 'ms';
 }
 

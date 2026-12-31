@@ -57,6 +57,13 @@ test.describe('frontend/js/helpers.js', () => {
             assert.equal(formatMsBare(1234), '1234');
         });
 
+        test.it('moves on to the next unit when the number rounds up to it', () => {
+            assert.equal(formatNumber(999_949), '999.9K');
+            assert.equal(formatNumber(999_950), '1M');
+            assert.equal(formatMs(999.94), '999.9ms');
+            assert.equal(formatMs(999.96), '1s');
+        });
+
         test.it('says how long ago something was, unless it never was', () => {
             const ago = seconds => relativeTime(new Date(Date.now() - seconds * 1000).toISOString());
             assert.equal(ago(90), '1m');
