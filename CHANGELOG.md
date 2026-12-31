@@ -24,8 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The blocked check no longer reports a failed lookup as blocked.
 - Times that were never set are left empty instead of showing a very old date.
 - Counts just under a million show as 1M instead of 1000K.
-- The RTT cards, server cards, chart, cluster table and cache search are laid out properly on phones.
-- The header no longer cuts off server names on laptops.
+- Various layout fixes and improvements, mostly on phones.
 
 ## [3.0.0] - 2026-12-30
 
