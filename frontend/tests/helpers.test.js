@@ -8,6 +8,7 @@ import {
     normalizeDomain,
     formatNumber,
     formatPercent,
+    relativeTime,
     formatMs,
     formatMsBare,
     safeUrl,
@@ -54,6 +55,19 @@ test.describe('frontend/js/helpers.js', () => {
             assert.equal(formatMs(1500), '1.5s');
             assert.equal(formatMsBare(12.34), '12.3');
             assert.equal(formatMsBare(1234), '1234');
+        });
+
+        test.it('says how long ago something was, unless it never was', () => {
+            const ago = seconds => relativeTime(new Date(Date.now() - seconds * 1000).toISOString());
+            assert.equal(ago(90), '1m');
+            assert.equal(ago(3 * 3600), '3h 0m');
+            // The clock of the server runs ahead.
+            assert.equal(ago(-30), '0s');
+
+            // What Technitium sends for a time that was never set.
+            assert.equal(relativeTime('0001-01-01T00:00:00'), '');
+            assert.equal(relativeTime('1970-01-01T00:00:00Z'), '');
+            assert.equal(relativeTime('no date'), '');
         });
 
         test.it('shows a dash when there is nothing to show', () => {

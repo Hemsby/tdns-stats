@@ -1068,9 +1068,9 @@ const App = (() => {
             record.lastQuery;
         if (!last) return '';
         if (typeof last === 'number') return 'Last used: ' + last;
-        const date = new Date(last);
-        if (!isNaN(date)) return 'Last used: ' + relativeTime(date.toISOString());
-        return 'Last used: ' + last;
+        if (isNaN(new Date(last))) return 'Last used: ' + last;
+        const ago = relativeTime(last);
+        return ago ? 'Last used: ' + ago : '';
     }
 
     function getDatasetMode() {
@@ -1164,11 +1164,11 @@ const App = (() => {
                         : '<span class="node-badge secondary">Secondary</span>';
                 const ip = (n.ipAddresses || []).join(', ');
                 const url = n.url || 'http://' + (n.name || n.ipAddresses?.[0] || '') + ':5380';
-                const upSince = n.upSince ? relativeTime(n.upSince) : '';
-                const lastSeen = n.lastSeen ? relativeTime(n.lastSeen) : n.state === 'Self' ? 'self' : '';
-                const lastSynced = n.configLastSynced && !n.configLastSynced.startsWith('0001-') ? relativeTime(n.configLastSynced) : '';
+                const upSince = relativeTime(n.upSince);
+                const lastSeen = relativeTime(n.lastSeen) || (n.state === 'Self' ? 'self' : '');
+                const lastSynced = relativeTime(n.configLastSynced);
 
-                return `<tr class="node-row"><td><span class="node-dot ${stateClass}"></span> <span class="node-name" title="${escapeHtml(n.name)}">${escapeHtml(n.name)}</span></td><td class="node-role">${typeBadge}</td><td class="node-url"><a href="${escapeHtml(safeUrl(url))}" target="_blank">${escapeHtml(url)}</a></td><td class="node-ip"><span class="node-ip-text" title="${escapeHtml(ip)}">${escapeHtml(ip)}</span></td><td class="node-time node-uptime">up ${escapeHtml(upSince)}</td><td class="node-time node-lastseen">${escapeHtml(lastSeen)}</td><td class="node-time node-lastsynced">${lastSynced ? `synced ${escapeHtml(lastSynced)}` : ''}</td><td class="node-state-cell"><span class="node-state ${stateClass}">${escapeHtml(n.state)}</span></td></tr>`;
+                return `<tr class="node-row"><td><span class="node-dot ${stateClass}"></span> <span class="node-name" title="${escapeHtml(n.name)}">${escapeHtml(n.name)}</span></td><td class="node-role">${typeBadge}</td><td class="node-url"><a href="${escapeHtml(safeUrl(url))}" target="_blank">${escapeHtml(url)}</a></td><td class="node-ip"><span class="node-ip-text" title="${escapeHtml(ip)}">${escapeHtml(ip)}</span></td><td class="node-time node-uptime">${upSince ? `up ${escapeHtml(upSince)}` : ''}</td><td class="node-time node-lastseen">${escapeHtml(lastSeen)}</td><td class="node-time node-lastsynced">${lastSynced ? `synced ${escapeHtml(lastSynced)}` : ''}</td><td class="node-state-cell"><span class="node-state ${stateClass}">${escapeHtml(n.state)}</span></td></tr>`;
             })
             .join('');
 

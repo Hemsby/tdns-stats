@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The cache search no longer says a name is cached when only names below it are.
 - The cache search no longer lists a cluster server twice.
 - The blocked check no longer reports a failed lookup as blocked.
+- Times that were never set are left empty instead of showing a very old date.
 
 ## [3.0.0] - 2026-12-30
 

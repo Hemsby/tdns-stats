@@ -79,10 +79,11 @@ export function formatMsBare(n) {
     return String(parseFloat(n.toFixed(n < 100 ? 1 : 0)));
 }
 
-/** How long ago a timestamp was, the short way. */
+/** How long ago a timestamp was, the short way, or an empty string for a time that was never set. */
 export function relativeTime(isoStr) {
-    const ms = Date.now() - new Date(isoStr).getTime();
-    const s = Math.floor(ms / 1000);
+    const at = new Date(isoStr).getTime();
+    if (!(at > 0)) return '';
+    const s = Math.max(0, Math.floor((Date.now() - at) / 1000));
     if (s < 60) return s + 's';
     const m = Math.floor(s / 60);
     if (m < 60) return m + 'm';
