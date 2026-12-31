@@ -277,7 +277,10 @@ const App = (() => {
             closeEventSource();
 
             // If an update is in progress, pollHealth handles the reconnection via reload.
-            if (updateInProgress()) return;
+            if (updateInProgress()) {
+                showRestarting();
+                return;
+            }
 
             reconnectWithCountdown(3000);
         };
@@ -2173,6 +2176,13 @@ const App = (() => {
         }
     }
 
+    /** The old server keeps running while it fetches the update. Only when it is gone is the page reconnecting. */
+    function showRestarting() {
+        if (state.updateStatus !== 'updating') return;
+        state.updateStatus = 'reconnecting';
+        updateStatusDisplay();
+    }
+
     let pollingHealth = false;
 
     /**
@@ -2188,9 +2198,6 @@ const App = (() => {
         const maxAttempts = 90; // 90 * 2 seconds = 3 minutes max
         let attempts = 0;
 
-        state.updateStatus = 'reconnecting';
-        updateStatusDisplay();
-
         const poll = async () => {
             // The server reported that the update failed.
             if (!updateInProgress()) {
@@ -2201,6 +2208,7 @@ const App = (() => {
             attempts++;
             try {
                 const res = await fetch('/api/health', { cache: 'no-store' });
+                if (!res.ok) showRestarting();
                 if (res.ok) {
                     const data = await res.json();
                     if (data.started_at !== startedAt) {
@@ -2225,6 +2233,7 @@ const App = (() => {
                 }
             } catch (e) {
                 // The service is not ready yet.
+                showRestarting();
             }
 
             if (attempts < maxAttempts) {
