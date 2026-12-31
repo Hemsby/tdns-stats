@@ -257,9 +257,10 @@ const Charts = (() => {
         return { data, hasRtt: data.some(v => v != null) };
     }
 
-    function formatLabels(labels, fmt, tzOffset) {
+    /** The times are shown in local time. The days and months are cut in UTC, so they keep their UTC date. */
+    function formatLabels(labels, fmt) {
         if (!fmt || !labels?.length) return labels;
-        const utc = !tzOffset && !/HH|mm/.test(fmt);
+        const utc = !/HH|mm/.test(fmt);
         return labels.map(l => {
             if (typeof l !== 'string') return l;
             const d = new Date(l);
@@ -352,7 +353,7 @@ const Charts = (() => {
         }
         chart.options.scales.y1.display = hasRtt;
 
-        chart.data.labels = formatLabels(chartData.labels, chartData.labelFormat, chartData.tzOffset);
+        chart.data.labels = formatLabels(chartData.labels, chartData.labelFormat);
         chart.data.datasets = datasets;
 
         // Restore hidden label state after update. The RTT overlay is never in the

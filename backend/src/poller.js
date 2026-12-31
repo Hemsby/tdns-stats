@@ -225,7 +225,7 @@ class Poller {
         const serverKey = isCluster ? CLUSTER_KEY : server.name;
 
         await this._readRange('range-dashboard', rangeType, serverKey, maxAge, async () => ({
-            data: await this.technitium.getDashboard(server, rangeType, node, 0),
+            data: await this.technitium.getDashboard(server, rangeType, node),
             complete: true,
         }));
 

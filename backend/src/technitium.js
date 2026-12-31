@@ -138,8 +138,8 @@ function normalizeLabels(mainChartData, type) {
     const CFG = {
         LastHour: { start: 1, init: d => d.setUTCSeconds(0, 0), sub: (d, i) => d.setUTCMinutes(d.getUTCMinutes() - i), fmt: 'HH:mm' },
         LastDay: { start: 1, init: d => d.setUTCMinutes(0, 0, 0), sub: (d, i) => d.setUTCHours(d.getUTCHours() - i), fmt: 'HH:mm' },
-        LastWeek: { start: 0, init: d => d.setUTCHours(0, 0, 0, 0), sub: (d, i) => d.setUTCDate(d.getUTCDate() - i), fmt: 'dd/MM' },
-        LastMonth: { start: 0, init: d => d.setUTCHours(0, 0, 0, 0), sub: (d, i) => d.setUTCDate(d.getUTCDate() - i), fmt: 'dd/MM' },
+        LastWeek: { start: 1, init: d => d.setUTCHours(0, 0, 0, 0), sub: (d, i) => d.setUTCDate(d.getUTCDate() - i), fmt: 'dd/MM' },
+        LastMonth: { start: 1, init: d => d.setUTCHours(0, 0, 0, 0), sub: (d, i) => d.setUTCDate(d.getUTCDate() - i), fmt: 'dd/MM' },
         LastYear: {
             start: 1,
             init: d => {
@@ -164,13 +164,12 @@ function normalizeLabels(mainChartData, type) {
     mainChartData.labelFormat = cfg.fmt;
 }
 
-async function getDashboard(server, type, node, tzOffset) {
+async function getDashboard(server, type, node) {
     const resolvedType = type || 'LastHour';
     let path = 'api/dashboard/stats/get?type=' + resolvedType + '&utc=true';
     if (node) path += '&node=' + encodeURIComponent(node);
     const data = await apiGet(server, path);
     normalizeLabels(data.mainChartData, resolvedType);
-    if (data.mainChartData) data.mainChartData.tzOffset = tzOffset;
     return data;
 }
 

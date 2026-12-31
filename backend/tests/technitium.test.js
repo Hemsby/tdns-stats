@@ -122,6 +122,13 @@ test.describe('backend/src/technitium.js', () => {
             // The days are the start of the day, and the months the first of
             // the month, both in UTC.
             assert.equal(new Date(week.mainChartData.labels[0]).getUTCHours(), 0);
+            // Technitium leaves today out of the week and the month, so the last day is yesterday.
+            const month = await getDashboard(fake.serverConfig(), 'LastMonth');
+            const yesterday = new Date();
+            yesterday.setUTCHours(0, 0, 0, 0);
+            yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+            assert.equal(week.mainChartData.labels.at(-1), yesterday.toISOString());
+            assert.equal(month.mainChartData.labels.at(-1), yesterday.toISOString());
             assert.equal(new Date(year.mainChartData.labels[0]).getUTCDate(), 1);
 
             // The cluster is asked for by name.

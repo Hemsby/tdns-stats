@@ -1,6 +1,7 @@
 // Tests for frontend/js/charts.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import process from 'node:process';
 
 import { Charts } from '../js/charts.js';
 
@@ -20,13 +21,20 @@ test.describe('frontend/js/charts.js', () => {
             // The longer ranges are shown in UTC.
             assert.deepEqual(Charts.formatLabels(['2026-01-09T13:07:00Z'], 'dd/MM'), ['09/01']);
             assert.deepEqual(Charts.formatLabels(['2026-01-09T13:07:00Z'], 'MM/yyyy'), ['01/2026']);
+        });
 
-            // The backend shifts the labels by the offset of the browser, so the
-            // chart reads them as the local clock does.
-            const shifted = new Date('2026-01-09T13:07:00Z');
-            assert.deepEqual(Charts.formatLabels(['2026-01-09T13:07:00Z'], 'dd/MM', 120), [
-                `${pad(shifted.getDate())}/${pad(shifted.getMonth() + 1)}`,
-            ]);
+        test.it('shows the same day in every time zone', t => {
+            const before = process.env.TZ;
+            t.after(() => {
+                if (before === undefined) delete process.env.TZ;
+                else process.env.TZ = before;
+            });
+
+            // The days are cut at midnight UTC, which is still the day before in New York.
+            for (const zone of ['America/New_York', 'UTC', 'Europe/Oslo', 'Pacific/Auckland']) {
+                process.env.TZ = zone;
+                assert.deepEqual(Charts.formatLabels(['2026-01-09T00:00:00Z'], 'dd/MM'), ['09/01'], zone);
+            }
         });
 
         test.it('leaves a label it cannot read alone', () => {

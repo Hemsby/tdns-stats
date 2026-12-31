@@ -366,9 +366,7 @@ const App = (() => {
             if (msg.range === 'LastDay') renderHighlights();
             if (state.timeRange === msg.range && state.chartServer === msg.server) {
                 hideRangeLoading();
-                const data = msg.data;
-                if (data.mainChartData) data.mainChartData.tzOffset = new Date().getTimezoneOffset();
-                Charts.updateFromData(data, getDatasetMode());
+                Charts.updateFromData(msg.data, getDatasetMode());
             }
             if (msg.range === state.timeRange && isCardServerVisible(msg.server)) {
                 renderClusterCards();
@@ -1844,9 +1842,7 @@ const App = (() => {
         const cacheKey = state.chartServer + ':' + state.timeRange;
         if (state.rangeCache[cacheKey]) {
             hideRangeLoading();
-            const data = state.rangeCache[cacheKey];
-            if (data.mainChartData) data.mainChartData.tzOffset = new Date().getTimezoneOffset();
-            Charts.updateFromData(data, getDatasetMode());
+            Charts.updateFromData(state.rangeCache[cacheKey], getDatasetMode());
             return;
         }
         showRangeLoading();
