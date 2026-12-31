@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Cache & Blocked has a new icon, so it no longer looks like the jump box.
+
 ### Fixed
 
 - The Last Week and Last Month charts now show the right dates; they were one day late.
