@@ -329,7 +329,7 @@ Each server card has a small line for the total (blue) and blocked (red) queries
 
 ## Live flow
 
-The **Live Flow** page draws each query as it moves from the client, through the DNS server, to the result. Select a client, a server or a result to follow only its queries, and press Esc to clear the selection. The server tabs limit the map to one server. The full screen button suits a wall display.
+The **Live Flow** page draws each query as it moves from the client, through the DNS server, to the result. The busiest clients are at the top, sorted again every 10 seconds. Select a client, a server or a result to follow only its queries, and press Esc to clear the selection. The server tabs limit the map to one server. The full screen button suits a wall display.
 
 The map uses the entries the live feed already receives, so it adds no load on the DNS servers and needs a query log app. It runs a few seconds behind, and the counts cover the queries the page has received in the last 10 minutes. They are kept when you reload the page, but not when you close the browser tab. The eight busiest clients get their own row, with a name when Technitium has one in its top clients list. **Showing a sample** means queries arrive faster than the feed fetches them, see [Tuning the feed polling rate](#tuning-the-feed-polling-rate).
 

@@ -89,23 +89,19 @@ export function summarize(history, scope) {
 }
 
 /**
- * The clients that get a row, the busiest ones first come first served.
+ * The clients that get a row, the busiest one first.
  *
- * A client that stays keeps its place, and a newcomer takes the place of one
- * that left, so the rows do not jump around.
+ * Clients with the same count keep the order they are in. With `hold` nobody
+ * moves or leaves, and a newcomer only gets a row that is still free.
  */
-export function pickClients(current, counts, max) {
+export function pickClients(current, counts, max, hold = false) {
+    const place = id => (current.includes(id) ? current.indexOf(id) : current.length);
     const busiest = [...counts]
-        .sort((a, b) => b[1].total - a[1].total)
+        .sort((a, b) => b[1].total - a[1].total || place(a[0]) - place(b[0]))
         .slice(0, max)
         .map(([id]) => id);
-    const newcomers = busiest.filter(id => !current.includes(id));
-    const rows = [];
-    for (const id of current) {
-        if (busiest.includes(id)) rows.push(id);
-        else if (newcomers.length) rows.push(newcomers.shift());
-    }
-    return rows.concat(newcomers);
+    if (!hold) return busiest;
+    return current.concat(busiest.filter(id => !current.includes(id))).slice(0, max);
 }
 
 /** What the strip below the map says about a set of queries. */

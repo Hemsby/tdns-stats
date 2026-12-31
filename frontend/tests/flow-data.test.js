@@ -130,9 +130,17 @@ test.describe('frontend/js/flow-data.js', () => {
             assert.deepEqual(pickClients([], counts({ a: 1, b: 3, c: 2 }), 2), ['b', 'c']);
         });
 
-        test.it('keeps a client in its place, and gives a free place to the newcomer', () => {
-            assert.deepEqual(pickClients(['a', 'b', 'c'], counts({ a: 1, b: 9, c: 5, d: 7 }), 3), ['d', 'b', 'c']);
-            assert.deepEqual(pickClients(['a', 'b'], counts({ a: 1, b: 9 }), 3), ['a', 'b']);
+        test.it('moves a client up when it passes the others', () => {
+            assert.deepEqual(pickClients(['a', 'b', 'c'], counts({ a: 1, b: 9, c: 5, d: 7 }), 3), ['b', 'd', 'c']);
+        });
+
+        test.it('keeps clients with the same count in the order they are in', () => {
+            assert.deepEqual(pickClients(['b', 'a'], counts({ a: 2, b: 2, c: 2 }), 3), ['b', 'a', 'c']);
+        });
+
+        test.it('moves nobody on hold, and only fills the rows that are free', () => {
+            assert.deepEqual(pickClients(['a', 'b'], counts({ a: 1, b: 9, c: 5, d: 7 }), 3, true), ['a', 'b', 'd']);
+            assert.deepEqual(pickClients(['x'], counts({ a: 1 }), 1, true), ['x']);
         });
 
         test.it('drops a client that has gone quiet', () => {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Live Flow now sorts the clients by their number of queries, and they slide to their new place.
+
 ### Fixed
 
 - The update screen no longer uses a lot of CPU on computers without a graphics card.

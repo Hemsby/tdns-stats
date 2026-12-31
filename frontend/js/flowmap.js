@@ -29,6 +29,7 @@ const FlowMap = (() => {
     const MAX_PARTICLES = 400;
     const REFRESH_MS = 500;
     const RESLOT_MS = 10000;
+    const GLIDE_MS = 900;
     const SAMPLE_NOTE_MS = 30000;
     const STORAGE_KEY = 'tdns-flow-recent';
     const COLORS = ['blue', 'green', 'red', 'yel', 'pur', 'teal', 'ora', 'slate'];
@@ -67,16 +68,17 @@ const FlowMap = (() => {
     let frameId = null;
     let lastFrame = 0;
     let lastRefresh = 0;
-    let lastReslot = 0;
+    let lastReslot = -Infinity;
 
     let stage = null;
     let canvas = null;
     let ctx = null;
     let width = 0;
     let height = 0;
-    const nodes = new Map(); // "kind:id" -> { el, x, y, r, pulse }
+    const nodes = new Map(); // "kind:id" -> { el, x, y, r, pulse, glide }
     let clientRows = [];
     let builtFor = '';
+    let builtServers = '';
 
     let particles = [];
     let sparks = [];
@@ -128,6 +130,7 @@ const FlowMap = (() => {
 
     function setScope(server) {
         scope = server;
+        lastReslot = -Infinity; // the busiest clients of this server
         pinned = null;
         hovered = null;
         if (active) refresh();
@@ -231,7 +234,7 @@ const FlowMap = (() => {
             refresh();
         });
         stage.appendChild(button);
-        nodes.set(key(kind, id), { el: button, x: 0, y: 0, r: 0, pulse: 0 });
+        nodes.set(key(kind, id), { el: button, x: 0, y: 0, r: 0, pulse: 0, glide: null });
     }
 
     function setHover(f) {
@@ -245,20 +248,19 @@ const FlowMap = (() => {
         const fingerprint = JSON.stringify([rows, servers.map(s => [s.id, s.label, s.color])]);
         if (fingerprint === builtFor) return;
         builtFor = fingerprint;
+        hovered = null;
+
+        // The same servers means only the clients changed, and those glide to their new rows.
+        const serverPrint = JSON.stringify(servers.map(s => [s.id, s.label, s.color]));
+        if (serverPrint === builtServers) {
+            moveClients(rows);
+            return;
+        }
+        builtServers = serverPrint;
 
         for (const n of nodes.values()) n.el.remove();
         nodes.clear();
-        hovered = null;
-
-        for (const id of rows) {
-            makeNode(
-                'client',
-                id,
-                'blue',
-                '<span class="flow-node-text"><span class="flow-node-name"></span><span class="flow-node-sub"></span></span>' +
-                    '<span class="flow-node-count"></span><span class="blocked-bar"><span class="blocked-bar-fill"></span></span>',
-            );
-        }
+        for (const id of rows) makeClient(id);
         for (const s of servers) {
             makeNode(
                 'server',
@@ -280,6 +282,94 @@ const FlowMap = (() => {
         layout();
     }
 
+    function makeClient(id) {
+        makeNode(
+            'client',
+            id,
+            'blue',
+            '<span class="flow-node-text"><span class="flow-node-name"></span><span class="flow-node-sub"></span></span>' +
+                '<span class="flow-node-count"></span><span class="blocked-bar"><span class="blocked-bar-fill"></span></span>',
+        );
+    }
+
+    /**
+     * Gives the clients their new rows.
+     *
+     * A newcomer comes out of the row of the other clients, and one that has
+     * to go sinks back into it.
+     */
+    function moveClients(rows) {
+        const fade = { duration: calm() ? 0 : GLIDE_MS, easing: 'ease-in-out', fill: 'forwards' };
+        const home = node('client', OTHER_CLIENTS)?.y ?? height;
+        for (const [k, n] of [...nodes]) {
+            if (!k.startsWith('client:') || rows.some(id => key('client', id) === k)) continue;
+            nodes.delete(k);
+            n.el.classList.add('leaving');
+            n.el.animate([{ opacity: 1 }, { top: home + 'px', opacity: 0 }], fade).onfinish = () => n.el.remove();
+        }
+        for (const id of rows) {
+            if (node('client', id)) continue;
+            makeClient(id);
+            const n = node('client', id);
+            n.y = home;
+            // Solid before it reaches the first row, so the names never show through each other.
+            n.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade.duration / 5 });
+        }
+        if (pinned && !node(pinned.kind, pinned.id)) pinned = null;
+        placeClients(rows, !calm());
+
+        // The Tab key follows the order on the screen. Moving a button would take the focus from it.
+        const first = servers.length && node('server', servers[0].id);
+        if (first && !stage.contains(document.activeElement)) first.el.before(...rows.map(id => node('client', id).el));
+    }
+
+    const edge = () => (width < 860 ? 8 : 16);
+    const spread = (i, n, margin) => margin + ((height - 2 * margin) * (i + 0.5)) / n;
+
+    function place(n, left, y) {
+        n.y = y;
+        n.el.style.left = left + 'px';
+        n.el.style.top = y + 'px';
+    }
+
+    /** Puts the clients in their rows, at once or in one smooth move. */
+    function placeClients(rows, smooth) {
+        const pad = edge();
+        rows.forEach((id, i) => {
+            const n = node('client', id);
+            const y = spread(i, Math.max(rows.length, 4), 6);
+            const rises = y < n.y;
+            n.el.classList.remove('moving', 'rising');
+            n.glide = null;
+            n.x = pad + n.el.offsetWidth;
+            if (!smooth || Math.abs(y - n.y) < 1) {
+                place(n, pad, y);
+                return;
+            }
+            place(n, pad, n.y);
+            n.glide = { from: n.y, to: y, x: n.x, start: performance.now(), lift: rises ? pad * 1.5 : 0 };
+            n.el.classList.add('moving');
+            n.el.classList.toggle('rising', rises);
+        });
+    }
+
+    /** One frame of the moving rows. The lines and the lights follow, as they are drawn from the same place. */
+    function glide(now) {
+        for (const n of nodes.values()) {
+            const g = n.glide;
+            if (!g) continue;
+            const u = Math.min(Math.max((now - g.start) / GLIDE_MS, 0), 1);
+            const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2;
+            // A client that climbs swings out a little, so it passes in front of the others.
+            const out = g.lift * Math.sin(Math.PI * u);
+            n.x = g.x + out;
+            place(n, edge() + out, g.from + (g.to - g.from) * eased);
+            if (u < 1) continue;
+            n.glide = null;
+            n.el.classList.remove('moving', 'rising');
+        }
+    }
+
     function layout() {
         if (!stage || !stage.clientWidth) return;
         width = stage.clientWidth;
@@ -290,19 +380,11 @@ const FlowMap = (() => {
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 
         const small = width < 860;
-        const pad = small ? 8 : 16;
-        const spread = (i, n, margin) => margin + ((height - 2 * margin) * (i + 0.5)) / n;
-        const place = (n, left, y) => {
-            n.y = y;
-            n.el.style.left = left + 'px';
-            n.el.style.top = y + 'px';
-        };
-
-        const clients = [...nodes].filter(([k]) => k.startsWith('client:')).map(([, n]) => n);
-        clients.forEach((n, i) => {
-            place(n, pad, spread(i, Math.max(clients.length, 4), 6));
-            n.x = pad + n.el.offsetWidth;
-        });
+        const pad = edge();
+        placeClients(
+            [...clientRows, OTHER_CLIENTS].filter(id => node('client', id)),
+            false,
+        );
 
         const size = Math.min(small ? 62 : 92, height / Math.max(servers.length, 1) - 12);
         servers.forEach((s, i) => {
@@ -433,6 +515,7 @@ const FlowMap = (() => {
             step(dt, Date.now());
             if (time - lastRefresh > REFRESH_MS) refresh();
         }
+        glide(time);
         draw();
         frameId = requestAnimationFrame(frame);
     }
@@ -593,13 +676,14 @@ const FlowMap = (() => {
         history = recent();
 
         const sum = summarize(history, scope);
-        const everyone = scope ? summarize(history, null).clients : sum.clients;
-        const hasRoom = clientRows.length < Math.min(MAX_CLIENTS, everyone.size);
-        if (hasRoom || (time - lastReslot > RESLOT_MS && pinned?.kind !== 'client' && !hovered)) {
-            clientRows = pickClients(clientRows, everyone, MAX_CLIENTS);
+        // Nothing moves away under the pointer, or while a client is followed.
+        const hold = pinned?.kind === 'client' || !!hovered || paused;
+        const hasRoom = clientRows.length < Math.min(MAX_CLIENTS, sum.clients.size);
+        if (hasRoom || (time - lastReslot > RESLOT_MS && !hold)) {
+            clientRows = pickClients(clientRows, sum.clients, MAX_CLIENTS, hold);
             lastReslot = time;
         }
-        build(everyone.size > clientRows.length);
+        build([...sum.clients.keys()].some(id => !clientRows.includes(id)));
 
         const f = focus();
         const mine = f || scope ? history.filter(e => matches(e, f)) : history;

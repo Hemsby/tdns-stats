@@ -2380,7 +2380,9 @@ main {
     font-family: 'Chakra Petch', sans-serif;
     text-align: left;
     cursor: pointer;
-    transition: border-color 0.2s;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.3s;
 }
 .flow-node:hover,
 .flow-node.active {
@@ -2433,6 +2435,17 @@ main {
 }
 .flow-client {
     width: 200px;
+}
+/* A client on its way up passes in front of the ones it overtakes. */
+.flow-client.rising {
+    z-index: 1;
+    border-color: var(--node-color);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--node-color) 35%, transparent);
+}
+/* A row that glides past the pointer is not being pointed at. */
+.flow-client.moving,
+.flow-client.leaving {
+    pointer-events: none;
 }
 .flow-client .flow-node-name {
     font-family: 'JetBrains Mono', monospace;
