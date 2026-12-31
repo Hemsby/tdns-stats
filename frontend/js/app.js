@@ -884,7 +884,13 @@ const App = (() => {
         }
     }
 
+    // The number of the newest cache search. The answer of an older one is ignored.
+    let cacheSearchRun = 0;
+
     function clearDomainSearchResults() {
+        cacheSearchRun++;
+        const btn = document.querySelector('#domainSearchForm .search-btn');
+        if (btn) btn.disabled = false;
         const input = document.getElementById('domainSearchInput');
         const serverSel = document.getElementById('domainSearchServerSelect');
         const summary = document.getElementById('domainSearchSummary');
@@ -932,6 +938,7 @@ const App = (() => {
         }
 
         const domain = rawDomain.toLowerCase();
+        const run = ++cacheSearchRun;
 
         state.domainSearchServer = serverSel?.value || state.domainSearchServer || 'all';
         state.blockedLookup = document.getElementById('blockedResultCheckbox')?.checked || false;
@@ -945,13 +952,15 @@ const App = (() => {
             const url = `/api/cache/search?domain=${encodeURIComponent(domain)}&server=${encodeURIComponent(state.domainSearchServer)}&blocked=${state.blockedLookup ? '1' : '0'}`;
             const res = await fetch(url, { cache: 'no-store' });
             const data = await res.json();
+            if (run !== cacheSearchRun) return;
             if (!res.ok) throw new Error(data.error || 'Cache search failed');
             renderDomainCacheResults(data);
         } catch (e) {
+            if (run !== cacheSearchRun) return;
             summary.className = 'domain-search-summary domain-search-error';
             summary.textContent = e.message || 'Cache search failed';
         } finally {
-            if (btn) btn.disabled = false;
+            if (btn && run === cacheSearchRun) btn.disabled = false;
         }
     }
 
