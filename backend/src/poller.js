@@ -171,20 +171,19 @@ class Poller {
     }
 
     // ---- Data polls ------------------------------------------------------------------
-    async _fetchTopLists(server, rangeType, node) {
+    async _fetchTopLists(server, rangeType, node, previous) {
         const [domains, blocked, clients] = await Promise.allSettled([
             this.technitium.getTopStats(server, 'TopDomains', this.cfg.topLimit, rangeType, node),
             this.technitium.getTopStats(server, 'TopBlockedDomains', this.cfg.topLimit, rangeType, node),
             this.technitium.getTopStats(server, 'TopClients', this.cfg.topLimit, rangeType, node),
         ]);
-        // A list that could not be read comes back empty, so one failing list
-        // does not lose the other two.
-        const list = (result, key) => (result.status === 'fulfilled' ? result.value?.[key] || [] : []);
+        // A list that could not be read stays as it was, so a failed read does not empty it.
+        const list = (result, key, name) => (result.status === 'fulfilled' ? result.value?.[key] : previous?.[name]) || [];
         return {
             data: {
-                domains: list(domains, 'topDomains'),
-                blocked: list(blocked, 'topBlockedDomains'),
-                clients: list(clients, 'topClients'),
+                domains: list(domains, 'topDomains', 'domains'),
+                blocked: list(blocked, 'topBlockedDomains', 'blocked'),
+                clients: list(clients, 'topClients', 'clients'),
             },
             complete: [domains, blocked, clients].every(result => result.status === 'fulfilled'),
         };
@@ -204,12 +203,11 @@ class Poller {
         const last = this._rangeLast.get(key);
         if (last && Date.now() - last.at < maxAge) return Promise.resolve();
 
-        const run = read()
+        const run = read(last?.message.data)
             .then(({ data, complete }) => {
                 const message = { type, range, server: serverKey, data };
-                // An answer with a part missing is shown, but not kept, so it is read again.
-                if (complete) this._rangeLast.set(key, { at: Date.now(), message });
-                else this._rangeLast.delete(key);
+                // An answer with a part missing never counts as fresh, so it is read again.
+                this._rangeLast.set(key, { at: complete ? Date.now() : 0, message });
                 this.broadcast(message);
             })
             .catch(() => {
@@ -231,7 +229,9 @@ class Poller {
 
         if (skipTop) return;
 
-        await this._readRange('range-top', rangeType, serverKey, maxAge, () => this._fetchTopLists(server, rangeType, node));
+        await this._readRange('range-top', rangeType, serverKey, maxAge, previous =>
+            this._fetchTopLists(server, rangeType, node, previous),
+        );
     }
 
     _rangeMaxAge(range) {
@@ -436,7 +436,12 @@ class Poller {
     async _pollOneTop(server, isCluster = false) {
         try {
             const key = isCluster ? CLUSTER_KEY : server.name;
-            const { data } = await this._fetchTopLists(server, isCluster ? 'LastHour' : undefined, isCluster ? 'cluster' : undefined);
+            const { data } = await this._fetchTopLists(
+                server,
+                isCluster ? 'LastHour' : undefined,
+                isCluster ? 'cluster' : undefined,
+                this.state.top[key],
+            );
             this.state.top[key] = data;
             this.broadcast({ type: 'top', server: key, data });
         } catch (_) {

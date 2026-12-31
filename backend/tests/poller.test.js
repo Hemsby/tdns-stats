@@ -147,6 +147,34 @@ test.describe('backend/src/poller.js', () => {
             assert.deepEqual(message.data.blocked, []);
         });
 
+        test.it('keeps the last list when reading it again fails', async () => {
+            let broken = false;
+            const tech = mockTechnitium({
+                getTopStats: async (server, statsType) => {
+                    if (broken && statsType === 'TopDomains') throw new Error('the list could not be read');
+                    return { topDomains: [{ name: 'www.google.com', hits: 3 }], topClients: broken ? [] : [{ name: '10.0.0.1', hits: 2 }] };
+                },
+            });
+            const { poller, broadcasts } = makePoller(tech);
+            const ns1 = { name: 'ns1' };
+
+            await poller._pollOneTop(ns1);
+            await poller._fetchRangeData('LastDay', ns1, false);
+            broken = true;
+            // More than once, so the kept list survives a second failure as well.
+            for (let i = 0; i < 2; i++) {
+                await poller._pollOneTop(ns1);
+                await poller._fetchRangeData('LastDay', ns1, false);
+            }
+
+            for (const type of ['top', 'range-top']) {
+                const { data } = broadcasts.filter(b => b.type === type).at(-1);
+                assert.deepEqual(data.domains, [{ name: 'www.google.com', hits: 3 }], type);
+                // An empty answer is an answer.
+                assert.deepEqual(data.clients, [], type);
+            }
+        });
+
         test.it('asks for the lists of the range it is given', async () => {
             const asked = [];
             const tech = mockTechnitium({
