@@ -2350,7 +2350,8 @@ const App = (() => {
             refreshTopLists();
             renderPerfCards();
             renderClusterCards();
-            Feed.render(state.feedServer, state.feedFilters);
+            // A paused feed keeps the rows it was paused on.
+            if (!state.feedPaused) Feed.render(state.feedServer, state.feedFilters);
         }
         document.addEventListener('pointermove', refreshAfterIdle);
         document.addEventListener('visibilitychange', () => {

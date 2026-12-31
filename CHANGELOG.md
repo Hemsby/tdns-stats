@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - The message during an update now always goes from Updating to Reconnecting to Update complete.
+- A paused live feed stays as it was after the page has been idle.
 
 ## [3.0.1] - 2026-12-31
 
