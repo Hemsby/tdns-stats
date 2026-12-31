@@ -30,6 +30,7 @@ const FlowMap = (() => {
     const REFRESH_MS = 500;
     const RESLOT_MS = 10000;
     const GLIDE_MS = 900;
+    const MIN_FRAME_MS = 9.5; // a 120 Hz screen gets every other frame
     const SAMPLE_NOTE_MS = 30000;
     const STORAGE_KEY = 'tdns-flow-recent';
     const COLORS = ['blue', 'green', 'red', 'yel', 'pur', 'teal', 'ora', 'slate'];
@@ -67,6 +68,7 @@ const FlowMap = (() => {
     let paused = false;
     let frameId = null;
     let lastFrame = 0;
+    let stale = true; // something other than the lights has changed
     let lastRefresh = 0;
     let lastReslot = -Infinity;
 
@@ -88,8 +90,12 @@ const FlowMap = (() => {
     let hovered = null;
     let picked = null; // the queries of the focus: { lines, nodes }
 
+    // How a light looks on its way to the result, and the answer on its way back.
+    const QUERY = { size: 3.4, tail: 0.28, parts: 6, tailAlpha: 0.85, glow: 22, glowAlpha: 1, dotAlpha: 1 };
+    const ANSWER = { size: 1.8, tail: 0.14, parts: 3, tailAlpha: 0.4, glow: 10, glowAlpha: 0.6, dotAlpha: 0.5 };
+
     const colors = {};
-    const sprites = {};
+    const sprites = {}; // color -> [query, answer]
     let additive = true;
 
     const el = id => document.getElementById(id);
@@ -358,6 +364,7 @@ const FlowMap = (() => {
         for (const n of nodes.values()) {
             const g = n.glide;
             if (!g) continue;
+            stale = true;
             const u = Math.min(Math.max((now - g.start) / GLIDE_MS, 0), 1);
             const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2;
             // A client that climbs swings out a little, so it passes in front of the others.
@@ -378,6 +385,7 @@ const FlowMap = (() => {
         canvas.width = width * ratio;
         canvas.height = height * ratio;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        stale = true;
 
         const small = width < 860;
         const pad = edge();
@@ -411,21 +419,36 @@ const FlowMap = (() => {
         colors.border = read('--border');
         for (const c of COLORS) {
             colors[c] = read('--accent-' + c);
-            const sprite = document.createElement('canvas');
-            sprite.width = sprite.height = 64;
-            const g = sprite.getContext('2d');
-            const glow = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-            glow.addColorStop(0, colors[c] + 'cc');
-            glow.addColorStop(0.3, colors[c] + '55');
-            glow.addColorStop(1, colors[c] + '00');
-            g.fillStyle = glow;
-            g.fillRect(0, 0, 64, 64);
-            sprites[c] = sprite;
         }
         // Light only adds up on a dark background.
         const hex = read('--bg').replace('#', '');
         additive = parseInt(hex.slice(0, 2), 16) < 128;
-        if (active && paused) draw();
+        for (const c of COLORS) {
+            sprites[c] = [makeLight(colors[c], QUERY), makeLight(colors[c], ANSWER)];
+        }
+        stale = true;
+    }
+
+    /** The glow and the dot of a light, drawn once and then copied for every light. */
+    function makeLight(color, look) {
+        const scale = 2; // sharp on a high resolution screen
+        const sprite = document.createElement('canvas');
+        const middle = look.glow * scale;
+        sprite.width = sprite.height = middle * 2;
+        const g = sprite.getContext('2d');
+        const glow = g.createRadialGradient(middle, middle, 0, middle, middle, middle);
+        glow.addColorStop(0, color + 'cc');
+        glow.addColorStop(0.3, color + '55');
+        glow.addColorStop(1, color + '00');
+        g.globalAlpha = look.glowAlpha * (additive ? 1 : 0.45);
+        g.fillStyle = glow;
+        g.fillRect(0, 0, middle * 2, middle * 2);
+        g.globalAlpha = look.dotAlpha;
+        g.fillStyle = additive ? '#ffffff' : color;
+        g.beginPath();
+        g.arc(middle, middle, look.size * 0.75 * scale, 0, 7);
+        g.fill();
+        return sprite;
     }
 
     // ---- Movement --------------------------------------------------------------------
@@ -508,7 +531,18 @@ const FlowMap = (() => {
         }
     }
 
+    /** Whether the next frame would look any different from this one. */
+    function moving() {
+        if (stale) return true;
+        if (paused) return false;
+        if (particles.length || sparks.length || labels.length || heat.size) return true;
+        for (const n of nodes.values()) if (n.pulse > 0) return true;
+        return false;
+    }
+
     function frame(time) {
+        frameId = requestAnimationFrame(frame);
+        if (time - lastFrame < MIN_FRAME_MS) return;
         const dt = Math.min((time - lastFrame) / 1000, 0.1);
         lastFrame = time;
         if (!paused) {
@@ -516,8 +550,9 @@ const FlowMap = (() => {
             if (time - lastRefresh > REFRESH_MS) refresh();
         }
         glide(time);
+        if (!moving()) return;
+        stale = false;
         draw();
-        frameId = requestAnimationFrame(frame);
     }
 
     // ---- Drawing ---------------------------------------------------------------------
@@ -543,52 +578,61 @@ const FlowMap = (() => {
         ctx.stroke();
     }
 
-    function drawParticle(p) {
-        const client = node('client', rowOf(p.e.client));
-        const server = node('server', p.e.server);
-        const outcome = node('outcome', p.e.outcome);
-        if (!client || !server) return;
-        const [a, b] = [
-            [client, server],
-            [server, outcome],
-            [outcome, server],
-            [server, client],
-        ][p.leg];
-        const answer = p.leg > 1;
-        const strength = matches(p.e) ? 1 : 0.06;
-        const size = answer ? 1.8 : 3.4;
-        const tail = answer ? 0.14 : 0.28;
-        const PARTS = 9;
-
-        // One shape that narrows and fades towards its end, so no joints show.
-        const line = [];
-        for (let i = 0; i <= PARTS; i++) line.push(point(a, b, Math.max(0, p.u - tail + (tail * i) / PARTS)));
-        const [end, from] = [line[0], line[PARTS]];
-        const fade = ctx.createLinearGradient(end[0], end[1], from[0], from[1]);
-        fade.addColorStop(0, colors[p.color] + '00');
-        fade.addColorStop(0.5, colors[p.color] + '40');
-        fade.addColorStop(1, colors[p.color]);
-        ctx.fillStyle = fade;
-        ctx.globalAlpha = strength * (answer ? 0.4 : 0.85);
-        ctx.beginPath();
-        for (const side of [1, -1]) {
-            for (let n = 0; n <= PARTS; n++) {
-                const i = side > 0 ? n : PARTS - n;
-                const [before, after] = [line[Math.max(0, i - 1)], line[Math.min(PARTS, i + 1)]];
-                const [dx, dy] = [after[0] - before[0], after[1] - before[1]];
-                const half = (side * size * (0.2 + (0.4 * i) / PARTS)) / (Math.hypot(dx, dy) || 1);
-                ctx.lineTo(line[i][0] - dy * half, line[i][1] + dx * half);
+    /**
+     * Draws all the lights.
+     *
+     * With many queries on their way it is the number of drawing calls that
+     * costs, so the same piece of every tail in one color is drawn as one line.
+     */
+    function drawParticles() {
+        const groups = new Map();
+        const heads = [];
+        for (const p of particles) {
+            const client = node('client', rowOf(p.e.client));
+            const server = node('server', p.e.server);
+            const outcome = node('outcome', p.e.outcome);
+            if (!client || !server) continue;
+            const [a, b] = [
+                [client, server],
+                [server, outcome],
+                [outcome, server],
+                [server, client],
+            ][p.leg];
+            const answer = p.leg > 1;
+            const look = answer ? ANSWER : QUERY;
+            const strength = matches(p.e) ? 1 : 0.06;
+            const group = `${p.color}|${answer}|${strength}`;
+            let parts = groups.get(group);
+            if (!parts) {
+                parts = { look, strength, color: colors[p.color], paths: Array.from({ length: look.parts }, () => new Path2D()) };
+                groups.set(group, parts);
             }
+            let [x, y] = point(a, b, Math.max(0, p.u - look.tail));
+            for (let i = 0; i < look.parts; i++) {
+                const u = p.u - look.tail + (look.tail * (i + 1)) / look.parts;
+                if (u <= 0) continue;
+                const [nextX, nextY] = point(a, b, u);
+                parts.paths[i].moveTo(x, y);
+                parts.paths[i].lineTo(nextX, nextY);
+                [x, y] = [nextX, nextY];
+            }
+            heads.push({ x, y, glow: look.glow, strength, sprite: sprites[p.color][answer ? 1 : 0] });
         }
-        ctx.fill();
-        const glow = answer ? 10 : 22;
-        ctx.globalAlpha = strength * (additive ? 1 : 0.45) * (answer ? 0.6 : 1);
-        ctx.drawImage(sprites[p.color], from[0] - glow, from[1] - glow, glow * 2, glow * 2);
-        ctx.fillStyle = additive ? '#ffffff' : colors[p.color];
-        ctx.globalAlpha = strength * (answer ? 0.5 : 1);
-        ctx.beginPath();
-        ctx.arc(from[0], from[1], size * 0.75, 0, 7);
-        ctx.fill();
+
+        // The tail narrows and fades towards its end.
+        for (const { look, strength, color, paths } of groups.values()) {
+            ctx.strokeStyle = color;
+            paths.forEach((path, i) => {
+                const u = (i + 0.5) / look.parts;
+                ctx.globalAlpha = strength * look.tailAlpha * (u < 0.5 ? u * 0.5 : 0.25 + (u - 0.5) * 1.5);
+                ctx.lineWidth = 2 * look.size * (0.2 + 0.4 * u);
+                ctx.stroke(path);
+            });
+        }
+        for (const h of heads) {
+            ctx.globalAlpha = h.strength;
+            ctx.drawImage(h.sprite, h.x - h.glow, h.y - h.glow, h.glow * 2, h.glow * 2);
+        }
     }
 
     function drawRing(x, y, radius, start, end, alpha, color) {
@@ -618,7 +662,7 @@ const FlowMap = (() => {
             const n = node('server', s.id);
             if (n && n.pulse > 0.02) drawRing(n.x, n.y, n.r + 3 + (1 - n.pulse) * 16, 0, 7, n.pulse * 0.45, s.color);
         }
-        for (const p of particles) drawParticle(p);
+        drawParticles();
 
         // The shield flares for a moment when it stops something.
         const shield = node('outcome', 'Blocked');
@@ -672,6 +716,7 @@ const FlowMap = (() => {
         if (!stage) return;
         const time = performance.now();
         lastRefresh = time;
+        stale = true;
         const now = Date.now();
         history = recent();
 

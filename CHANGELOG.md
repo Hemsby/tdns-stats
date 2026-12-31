@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - Live Flow now sorts the clients by their number of queries, and they slide to their new place.
+- Live Flow uses less CPU, most of all while it is paused or on a fast screen.
 
 ### Fixed
 
