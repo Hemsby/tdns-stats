@@ -351,6 +351,46 @@ test.describe('backend/src/server.js', () => {
             assert.deepEqual(res.body.results.map(r => r.server).sort(), ['ns1.cluster.home.arpa', 'ns2.cluster.home.arpa']);
         });
 
+        test.it('asks a server once when the cluster knows it by another address', async t => {
+            const server = (name, url) => ({ name, url, token: 't' });
+            const { app } = makeApp({
+                config: {
+                    servers: [
+                        server('one', 'http://127.0.0.1:1'),
+                        // These two are down, so only their address says who they are.
+                        server('two', 'http://ns2.home.arpa.invalid:5380'),
+                        server('three', 'http://127.0.0.3:1'),
+                    ],
+                },
+                state: {
+                    nodes: {
+                        one: { dnsServerDomain: 'NS1.home.arpa', clusterInitialized: true },
+                        two: { error: 'no answer' },
+                        three: { error: 'no answer' },
+                        __cluster: {
+                            clusterNodes: [
+                                { id: 1, name: 'ns1.home.arpa', url: 'https://127.0.0.1:2/' },
+                                { id: 2, name: 'ns2.home.arpa.invalid', url: 'https://127.0.0.1:3/' },
+                                { id: 3, name: 'ns3.home.arpa', url: 'https://127.0.0.1:4/', ipAddresses: ['127.0.0.3'] },
+                                { id: 4, name: 'ns4.home.arpa', url: 'https://127.0.0.1:5/' },
+                            ],
+                        },
+                    },
+                },
+            });
+            const api = await listen(app);
+            t.after(() => api.close());
+
+            const cookie = await api.cookie();
+            const res = await api.get('/api/cache/search?domain=www.wikipedia.org&server=__cluster', { cookie });
+
+            // A server in the config is asked at the address the config gives it.
+            assert.deepEqual(
+                res.body.results.map(r => r.url),
+                ['http://127.0.0.1:1', 'http://ns2.home.arpa.invalid:5380', 'http://127.0.0.3:1', 'https://127.0.0.1:5'],
+            );
+        });
+
         test.it('answers 404 for a server it does not know', async t => {
             const { app } = makeApp();
             const api = await listen(app);

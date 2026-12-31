@@ -220,6 +220,19 @@ function summarizeCache(data, domain) {
     };
 }
 
+/**
+ * Whether a server in the config is this node of the cluster.
+ *
+ * The cluster has its own address for each node, so the addresses alone do not tell.
+ */
+function isClusterNode(server, node) {
+    const name = normalizeDomain(node.name);
+    if (name && normalizeDomain(server.domain) === name) return true;
+    // A server that is down has not said what its name is.
+    const host = URL.canParse(server.url) ? new URL(server.url).hostname : '';
+    return host !== '' && (host === name || (node.ipAddresses || []).includes(host));
+}
+
 function uniqueServers(list) {
     const seen = new Set();
     return list.filter(server => {
@@ -248,13 +261,14 @@ function getCacheSearchTargets(serverName, state) {
     const baseServer = servers.find(server => state.nodes?.[server.name]?.clusterInitialized) || servers[0];
     const clusterTargets = (cluster.clusterNodes || [])
         .filter(node => node.url)
-        .map(node => ({
-            ...baseServer,
-            name: node.name || node.id || node.url,
-            displayName: node.name || node.url,
-            domain: node.name || node.url,
-            url: String(node.url).replace(/\/$/, ''),
-        }));
+        .map(node => {
+            const known = configuredTargets.find(server => isClusterNode(server, node));
+            return {
+                ...(known || { ...baseServer, name: node.name || node.id || node.url, url: String(node.url).replace(/\/$/, '') }),
+                displayName: node.name || node.url,
+                domain: node.name || node.url,
+            };
+        });
 
     return uniqueServers([...clusterTargets, ...configuredTargets]);
 }
