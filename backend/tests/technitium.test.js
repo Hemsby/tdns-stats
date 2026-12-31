@@ -95,6 +95,35 @@ test.describe('backend/src/technitium.js', () => {
         });
     });
 
+    test.describe('timeouts', () => {
+        test.it('waits longer for the cluster, which waits for a node that is down', async t => {
+            t.mock.timers.enable({ apis: ['setTimeout'] });
+            const signals = [];
+            __setFetch((url, { signal }) => {
+                signals.push(signal);
+                return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('timed out'))));
+            });
+            t.after(() => __setFetch(null));
+
+            const server = { url: 'http://ns1.home.arpa', token: 't' };
+            const reads = [
+                getDashboard(server, 'LastHour'),
+                getDashboard(server, 'LastHour', 'cluster'),
+                getTopStats(server, 'TopDomains', 5, 'LastHour', 'cluster'),
+            ].map(read => read.catch(() => {}));
+
+            // Technitium gives a node ten seconds.
+            t.mock.timers.tick(10_500);
+            assert.deepEqual(
+                signals.map(signal => signal.aborted),
+                [true, false, false],
+            );
+
+            t.mock.timers.tick(5_000);
+            await Promise.all(reads);
+        });
+    });
+
     test.describe('dashboard', () => {
         test.it('takes the chart labels from our clock, not from the server', async t => {
             const stale = ['2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z'];

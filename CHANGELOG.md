@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The chart no longer shows the lines of another server when the chosen server is offline.
 - Top Stats keeps its last list when a DNS server fails to answer once.
 - Queries blocked by an upstream server now count as blocked in the live feed.
+- The Cluster view and the chosen feed server stay in place when the main server of the cluster goes down.
 
 ## [3.0.0] - 2026-12-30
 

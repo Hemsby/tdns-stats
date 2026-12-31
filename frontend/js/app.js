@@ -310,7 +310,9 @@ const App = (() => {
                 if (!state.topServer) {
                     state.topServer = isAggregate ? FOLLOW_CHART_KEY : state.activeTab;
                 }
-                state.feedServer = isAggregate ? 'all' : state.activeTab;
+                // A server chosen for the feed stays chosen while it is still there.
+                if (!isAggregate) state.feedServer = state.activeTab;
+                else if (!names.includes(state.feedServer)) state.feedServer = 'all';
                 // Initialize the feed panel data-tab-type based on the feed's own dropdown.
                 const fp = document.getElementById('feedPanel');
                 if (fp) fp.dataset.tabType = state.feedServer === 'all' ? 'aggregate' : 'single';

@@ -84,9 +84,17 @@ async function readJsonBody(server, url, res, opts) {
     }
 }
 
+const TIMEOUT_MS = 8000;
+// For the totals of a cluster, Technitium itself waits ten seconds for a node that is down.
+const CLUSTER_TIMEOUT_MS = 13000;
+
+function timeoutFor(node) {
+    return { timeout: node === 'cluster' ? CLUSTER_TIMEOUT_MS : TIMEOUT_MS };
+}
+
 async function fetchJson(server, url, opts) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), opts?.timeout || TIMEOUT_MS);
     try {
         const res = await fetchImpl(url, {
             agent: makeAgent(server, opts),
@@ -168,7 +176,7 @@ async function getDashboard(server, type, node) {
     const resolvedType = type || 'LastHour';
     let path = 'api/dashboard/stats/get?type=' + resolvedType + '&utc=true';
     if (node) path += '&node=' + encodeURIComponent(node);
-    const data = await apiGet(server, path);
+    const data = await apiGet(server, path, timeoutFor(node));
     normalizeLabels(data.mainChartData, resolvedType);
     return data;
 }
@@ -355,7 +363,7 @@ async function getCacheMaxEntries(server) {
 async function getTopStats(server, statsType, limit, type, node) {
     let path = 'api/dashboard/stats/getTop?type=' + (type || 'LastHour') + '&utc=true&statsType=' + statsType + '&limit=' + limit;
     if (node) path += '&node=' + encodeURIComponent(node);
-    return apiGet(server, path);
+    return apiGet(server, path, timeoutFor(node));
 }
 
 async function listCache(server, domain) {

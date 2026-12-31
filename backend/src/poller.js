@@ -280,51 +280,57 @@ class Poller {
             delete this.state.top[key];
         });
 
-        if (!this.clusterServer) {
-            const idx = results.findIndex(r => r.status === 'fulfilled' && r.value.clusterInitialized);
-            if (idx !== -1) this.clusterServer = this.servers[idx];
-        }
-
-        if (this.clusterServer) {
+        // The elected server first. When it is down, another one that runs the cluster answers.
+        const up = this.servers.filter((s, i) => results[i].status === 'fulfilled');
+        const candidates = up.filter(s => s === this.clusterServer || nodes[s.name].clusterInitialized);
+        candidates.sort((x, y) => (y === this.clusterServer) - (x === this.clusterServer));
+        this.clusterServer = null;
+        for (const server of candidates) {
             try {
-                const [clusterDash, clusterState] = await Promise.all([
-                    this.technitium.getDashboard(this.clusterServer, 'LastHour', 'cluster'),
-                    this.technitium.getClusterState(this.clusterServer),
-                ]);
-
-                // Query each node individually to get its configLastSynced. node.url is the
-                // node's own cluster-sync URL, which Technitium requires to be HTTPS regardless
-                // of how the admin API itself is configured. See getClusterNodeState for why
-                // this needs its own verify-then-fallback handling instead of plain getClusterState.
-                const enrichedNodes = await Promise.all(
-                    (clusterState?.clusterNodes || []).map(async node => {
-                        try {
-                            const nodeState = await this.technitium.getClusterNodeState({ ...this.clusterServer, url: node.url });
-                            const selfNode = (nodeState?.clusterNodes || []).find(n => n.id === node.id || n.name === node.name);
-                            return {
-                                ...node,
-                                configLastSynced: selfNode?.configLastSynced || null,
-                            };
-                        } catch (err) {
-                            console.warn(`[cluster] ${node.name || node.url}: ${err.message}`);
-                            return { ...node, configLastSynced: null };
-                        }
-                    }),
-                );
-
-                nodes[CLUSTER_KEY] = {
-                    clusterDomain: clusterState?.clusterDomain || null,
-                    clusterNodes: enrichedNodes,
-                    stats: clusterDash,
-                };
-            } catch (_) {
-                this.clusterServer = null; // allow re-election on next poll
-                delete this.state.top[CLUSTER_KEY];
+                nodes[CLUSTER_KEY] = await this._fetchCluster(server);
+                this.clusterServer = server;
+                break;
+            } catch (err) {
+                log.debug(`[cluster] ${server.name}: ${err.message}`);
             }
         }
+        if (!this.clusterServer) delete this.state.top[CLUSTER_KEY];
 
         this.state.nodes = nodes;
         this.broadcast({ type: 'stats', data: nodes });
+    }
+
+    async _fetchCluster(server) {
+        const [clusterDash, clusterState] = await Promise.all([
+            this.technitium.getDashboard(server, 'LastHour', 'cluster'),
+            this.technitium.getClusterState(server),
+        ]);
+
+        // Query each node individually to get its configLastSynced. node.url is the
+        // node's own cluster-sync URL, which Technitium requires to be HTTPS regardless
+        // of how the admin API itself is configured. See getClusterNodeState for why
+        // this needs its own verify-then-fallback handling instead of plain getClusterState.
+        const enrichedNodes = await Promise.all(
+            (clusterState?.clusterNodes || []).map(async node => {
+                try {
+                    const nodeState = await this.technitium.getClusterNodeState({ ...server, url: node.url });
+                    const selfNode = (nodeState?.clusterNodes || []).find(n => n.id === node.id || n.name === node.name);
+                    return {
+                        ...node,
+                        configLastSynced: selfNode?.configLastSynced || null,
+                    };
+                } catch (err) {
+                    console.warn(`[cluster] ${node.name || node.url}: ${err.message}`);
+                    return { ...node, configLastSynced: null };
+                }
+            }),
+        );
+
+        return {
+            clusterDomain: clusterState?.clusterDomain || null,
+            clusterNodes: enrichedNodes,
+            stats: clusterDash,
+        };
     }
 
     async _fetchStats(server) {

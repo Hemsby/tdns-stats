@@ -457,6 +457,25 @@ test.describe('backend/src/poller.js', () => {
             assert.equal(poller.clusterServer.name, 'ns2');
         });
 
+        test.it('asks another node at once when the elected one is down', async () => {
+            let down = null;
+            const tech = mockTechnitium({
+                getSessionInfo: async server => {
+                    if (server.name === down) throw new Error('no answer');
+                    return { version: '15.6.2', dnsServerDomain: server.name, clusterInitialized: true };
+                },
+                getClusterState: async server => ({ clusterDomain: server.name, clusterNodes: [] }),
+            });
+            const { poller, broadcasts } = makePoller(tech, [{ name: 'ns1' }, { name: 'ns2' }]);
+
+            await poller._pollStats();
+            down = 'ns1';
+            await poller._pollStats();
+
+            assert.equal(poller.clusterServer.name, 'ns2');
+            assert.equal(broadcasts.at(-1).data[CLUSTER_KEY].clusterDomain, 'ns2');
+        });
+
         test.it('gives up the election when the elected node stops answering', async () => {
             let clusterAnswers = true;
             const tech = mockTechnitium({
