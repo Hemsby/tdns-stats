@@ -30,7 +30,8 @@ function makeApp(options = {}) {
         getFeedMessages: () => options.feedMessages ?? [],
         getRangeMessages: () => options.rangeMessages ?? [],
         refreshRangeData: () => calls.push('refreshRangeData'),
-        setWatchedServer: name => calls.push(`watch:${name}`),
+        setWatchedServer: (name, viewer) => calls.push(`watch:${name}:${viewer}`),
+        removeViewer: viewer => calls.push(`gone:${viewer}`),
     };
 
     const updater = options.updater || { capable: false, executeUpdate: async () => 'updated' };
@@ -81,12 +82,12 @@ async function listen(app) {
  * The stream never ends, so the promise resolves as soon as the response
  * headers arrive and the chunks are collected in the background.
  */
-function openStream(port, cookie) {
+function openStream(port, cookie, id = '') {
     return new Promise((resolve, reject) => {
         const req = http.request({
             host: '127.0.0.1',
             port,
-            path: '/api/stream',
+            path: `/api/stream?id=${id}`,
             headers: { cookie },
         });
         const chunks = [];

@@ -151,6 +151,7 @@ const App = (() => {
     };
 
     let es = null;
+    let streamId = ''; // tells the server which page a watch request comes from
 
     // ---- Event stream ----------------------------------------------------------------
     let reconnectTimer = null;
@@ -233,7 +234,8 @@ const App = (() => {
             return;
         }
 
-        es = new EventSource('/api/stream');
+        streamId = Math.random().toString(36).slice(2);
+        es = new EventSource('/api/stream?id=' + streamId);
 
         // Timeout: if we do not get connected within 5 seconds, retry.
         connectTimeout = setTimeout(() => {
@@ -266,7 +268,7 @@ const App = (() => {
             state.connected = true;
             setConnDot('connected');
             document.getElementById('lastUpdated').textContent = 'Connected';
-            watchServer(state.chartServer);
+            watchTopServer();
         };
 
         es.onerror = err => {
@@ -329,7 +331,7 @@ const App = (() => {
                 renderPerfCards(); // Show the placeholders immediately on the first server discovery.
 
                 // Populate the chart and top list data immediately, without waiting for the first poll.
-                watchServer(state.chartServer);
+                watchTopServer();
                 refreshChart();
                 refreshTopLists();
             }
@@ -603,7 +605,7 @@ const App = (() => {
         loadAndApplyFeedFilters();
         renderHighlights();
         renderClusterCards();
-        watchServer(state.chartServer);
+        watchTopServer();
         refreshChart();
         refreshTopLists();
         renderPerfCards();
@@ -723,9 +725,11 @@ const App = (() => {
         });
     }
 
-    function watchServer(name) {
+    /** Tells the server whose top lists this page shows, so it keeps the longer ranges of them fresh. */
+    function watchTopServer() {
+        const name = effectiveTopServer(state.topServer, state.chartServer);
         if (!name) return;
-        fetch('/api/watch-server?server=' + encodeURIComponent(name)).catch(() => {});
+        fetch(`/api/watch-server?server=${encodeURIComponent(name)}&id=${streamId}`).catch(() => {});
     }
 
     function loadAndApplyFeedFilters() {
@@ -754,7 +758,7 @@ const App = (() => {
             (el('chartServerSelect').onchange = e => {
                 state.chartServer = e.target.value;
                 updateSelDot('chartServerSelect', state.chartServer);
-                watchServer(state.chartServer);
+                watchTopServer();
                 refreshChart();
                 if (state.topServer === FOLLOW_CHART_KEY) {
                     updateSelDot('topServerSelect', state.topServer);
@@ -780,6 +784,7 @@ const App = (() => {
             (el('topServerSelect').onchange = e => {
                 state.topServer = e.target.value;
                 updateSelDot('topServerSelect', state.topServer);
+                watchTopServer();
                 refreshTopLists();
             });
         el('feedServerSelect') &&

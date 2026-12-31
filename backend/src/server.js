@@ -453,6 +453,7 @@ function createApp(poller, updater) {
             clearInterval(ping);
             ping = null;
             if (!clients.delete(res)) return;
+            poller.removeViewer(res.viewer);
             if (clients.size === 0) {
                 poller.pause();
                 // The tabs of one browser share a cookie, so the sessions end with the last
@@ -472,6 +473,7 @@ function createApp(poller, updater) {
             cleanup();
         });
 
+        res.viewer = String(req.query.id || '');
         clients.add(res);
         broadcastViewerCount();
 
@@ -542,7 +544,9 @@ function createApp(poller, updater) {
     app.get('/api/watch-server', requireToken, (req, res) => {
         const name = req.query.server;
         if (name && (name === CLUSTER_KEY || servers.some(s => s.name === name))) {
-            poller.setWatchedServer(name);
+            const id = String(req.query.id || '');
+            // A page that has gone already no longer watches anything.
+            if ([...clients].some(client => client.viewer === id)) poller.setWatchedServer(name, id);
         }
         res.json({ ok: true });
     });

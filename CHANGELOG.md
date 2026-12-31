@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - The message during an update now always goes from Updating to Reconnecting to Update complete.
+- Top Stats now shows the longer time ranges of a server other than the one in the chart.
+- Top Stats for the longer time ranges stays up to date when two people view different servers.
 - A paused live feed stays as it was after the page has been idle.
 - The cache search no longer shows the result of a search that was cleared or replaced.
 

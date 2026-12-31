@@ -65,7 +65,7 @@ class Poller {
         this.recentFeed = {}; // the newest rows of each server, for a page that opens later
         this._feedPollBusy = new Set();
         this.clusterServer = null;
-        this._watchedServer = null;
+        this._watched = new Map(); // the server whose top lists each open page shows
         this._healthTimer = null;
         this._healthReady = null;
         this._feedTimer = null;
@@ -152,22 +152,24 @@ class Poller {
         );
     }
 
-    setWatchedServer(name) {
-        if (!this._dashboardRunning) {
-            if (name !== CLUSTER_KEY) this._watchedServer = name;
-            return;
-        }
-        if (name === CLUSTER_KEY) {
-            this._pollRangeData();
-            this._pollLongRangeData();
-            return;
-        }
-        if (name === this._watchedServer) return;
-        this._watchedServer = name;
-        const server = this.servers.find(s => s.name === name);
-        if (!server) return;
+    /** Every page watches its own server, so two people do not take the top lists from each other. */
+    setWatchedServer(name, viewer) {
+        this._watched.set(viewer, name);
+        if (!this._dashboardRunning) return;
+        // What is still fresh is not read again.
         this._pollRangeData();
         this._pollLongRangeData();
+    }
+
+    removeViewer(viewer) {
+        this._watched.delete(viewer);
+    }
+
+    /** The servers whose top lists are read for the longer ranges. The cluster is always read. */
+    _watchedServers() {
+        const names = new Set(this._watched.values());
+        const watched = this.servers.filter(s => names.has(s.name));
+        return watched.length ? watched : this.servers.slice(0, 1);
     }
 
     getState() {
@@ -251,11 +253,9 @@ class Poller {
     }
 
     async _pollRanges(types, maxAge) {
-        const watched = this._watchedServer ? this.servers.find(s => s.name === this._watchedServer) : this.servers[0];
-        if (!watched) return;
         for (const type of types) {
             for (const server of this.servers) {
-                await this._fetchRangeData(type, server, false, server !== watched, maxAge);
+                await this._fetchRangeData(type, server, false, !this._watchedServers().includes(server), maxAge);
             }
             if (this.clusterServer) await this._fetchRangeData(type, this.clusterServer, true, false, maxAge);
         }

@@ -293,6 +293,29 @@ test.describe('backend/src/poller.js', () => {
             assert.ok(reads.slice(before).every(read => / ns2 Top/.test(read)));
         });
 
+        test.it('reads the top lists of every server a page shows', async () => {
+            const { poller, reads } = runningPoller();
+            const topLists = async () => {
+                reads.length = 0;
+                await poller._pollRangeData(0);
+                return [...new Set(reads.filter(read => / Top/.test(read)).map(read => read.split(' ')[1]))];
+            };
+            poller.clusterServer = null;
+
+            poller.setWatchedServer('ns1', 'page 1');
+            poller.setWatchedServer('ns2', 'page 2');
+            await settle();
+            assert.deepEqual(await topLists(), ['ns1', 'ns2']);
+
+            poller.removeViewer('page 1');
+            assert.deepEqual(await topLists(), ['ns2']);
+
+            // A page on the cluster costs no more than the first server.
+            poller.setWatchedServer('__cluster', 'page 2');
+            await settle();
+            assert.deepEqual(await topLists(), ['ns1']);
+        });
+
         test.it('shares a read that is still running', async () => {
             const { poller, reads } = runningPoller();
 

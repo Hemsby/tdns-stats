@@ -484,18 +484,23 @@ test.describe('backend/src/server.js', () => {
     });
 
     test.describe('watch route', () => {
-        test.it('watches a server they know', async t => {
+        test.it('watches a server they know, until the page closes', async t => {
             const { app, calls } = makeApp();
             const api = await listen(app);
             t.after(() => api.close());
 
             const cookie = await api.cookie();
 
-            await api.get('/api/watch-server?server=ns1', { cookie });
+            const stream = await openStream(api.port, cookie, 'page1');
+
+            await api.get('/api/watch-server?server=ns1&id=page1', { cookie });
+            await api.get('/api/watch-server?server=ns1&id=closed', { cookie });
+            stream.req.destroy();
+            await settle();
 
             assert.deepEqual(
-                calls.filter(c => c.startsWith('watch:')),
-                ['watch:ns1'],
+                calls.filter(c => /^(watch|gone):/.test(c)),
+                ['watch:ns1:page1', 'gone:page1'],
             );
         });
 
