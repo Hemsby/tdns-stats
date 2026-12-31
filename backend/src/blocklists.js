@@ -52,6 +52,9 @@ function extractDnsClientRecords(response) {
     return [];
 }
 
+/** The extended DNS errors that mean the name was blocked. The others say why a lookup failed. */
+const BLOCKED_ERRORS = ['Blocked', 'Censored', 'Filtered', 'BlockedByUpstreamDnsServer'];
+
 function collectStringValues(obj, output = []) {
     if (obj == null) return output;
     if (typeof obj === 'string') {
@@ -61,6 +64,11 @@ function collectStringValues(obj, output = []) {
     if (typeof obj !== 'object') return output;
     if (Array.isArray(obj)) {
         for (const item of obj) collectStringValues(item, output);
+        return output;
+    }
+    if (typeof obj.InfoCode === 'string') {
+        const text = obj.ExtraText;
+        if (text && (BLOCKED_ERRORS.includes(obj.InfoCode) || isBlockingReport(parseBlockingReport(text)))) output.push(text);
         return output;
     }
     for (const [key, value] of Object.entries(obj)) {

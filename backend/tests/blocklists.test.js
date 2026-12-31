@@ -173,6 +173,18 @@ test.describe('backend/src/blocklists.js', () => {
             assert.deepEqual(elsewhere, [BLOCKING_REPORT]);
         });
 
+        test.it('does not take the reason a lookup failed for a blocking report', () => {
+            const error = (InfoCode, ExtraText) => collectStringValues({ EDNS: { Options: [{ Data: { InfoCode, ExtraText } }] } });
+
+            assert.deepEqual(error('NetworkError', 'Socket error for www.wikipedia.org. A IN: HostUnreachable'), []);
+            assert.deepEqual(error('NoReachableAuthority', '1.1.1.1:53 returned RCODE=ServerFailure'), []);
+
+            assert.deepEqual(error('Blocked', BLOCKING_REPORT), [BLOCKING_REPORT]);
+            assert.deepEqual(error('Other', BLOCKING_REPORT), [BLOCKING_REPORT]);
+            const upstream = 'ads.doubleclick.net was blocked by upstream server';
+            assert.deepEqual(error('BlockedByUpstreamDnsServer', upstream), [upstream]);
+        });
+
         test.it('keeps only the records that look like records', () => {
             const records = extractDnsClientRecords({
                 records: [{ type: 'A', address: '77.91.110.3' }, { nothing: true }],
