@@ -1,6 +1,6 @@
 {
     "name": "tdns-stats",
-    "version": "3.0.2",
+    "version": "3.0.3",
     "private": true,
     "description": "Live query flow, live feed and statistics dashboard for Technitium DNS Server",
     "license": "MIT",
