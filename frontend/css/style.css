@@ -1641,6 +1641,7 @@ main {
     background: var(--accent-red-bg);
 }
 .domain-search-results,
+.domain-search-node-list,
 .domain-search-result-details {
     display: flex;
     flex-direction: column;
@@ -2621,7 +2622,7 @@ main {
     bottom: 0;
     z-index: 300;
     width: 400px;
-    max-width: 100vw;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
     background: var(--bg-card);
@@ -3007,11 +3008,15 @@ main {
     grid-template-areas: 'time client proto qtype domain latency type';
 }
 
-/* ---- Small desktop: ≤1199px ---- */
-@media (max-width: 1199px) {
+/* ---- Laptop: ≤1400px, where the title leaves no room for the servers ---- */
+@media (max-width: 1400px) {
     .brand-name {
         display: none;
     }
+}
+
+/* ---- Small desktop: ≤1199px ---- */
+@media (max-width: 1199px) {
     .main-tab-btn .main-tab-label {
         display: none;
     }
@@ -3091,10 +3096,13 @@ main {
     .flow-strip {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
-        height: 256px;
+        height: 272px;
+    }
+    .flow-detail .block-list-count-note {
+        -webkit-line-clamp: 3;
     }
     .flow-latest-row {
-        grid-template-columns: 50px minmax(0, 0.7fr) minmax(0, 1fr) 84px;
+        grid-template-columns: 56px minmax(0, 0.7fr) minmax(0, 1fr) 84px;
     }
     .flow-latest-row .feed-server {
         display: none;
@@ -3115,27 +3123,17 @@ main {
         padding: 0 14px;
         top: auto;
     }
+    .dashboard-viewers {
+        display: none;
+    }
     .chart-controls {
         flex-wrap: wrap;
     }
     .domain-search-form {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
     }
-    .search-btn {
-        width: 100%;
-    }
-    .server-stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 6px;
-    }
-    .server-stats-grid--rtt {
-        grid-template-columns: repeat(3, 1fr);
-    }
-    .stat-mini {
-        gap: 2px;
-    }
-    .stat-mini-value {
-        font-size: 12px;
+    .domain-search-form > :not(button) {
+        grid-column: 1 / -1;
     }
     .server-pill {
         font-size: 10px;
@@ -3174,12 +3172,6 @@ main {
     .chart-controls {
         width: 100%;
     }
-    .chart-wrap {
-        height: 180px;
-    }
-    .dashboard-viewers {
-        display: none;
-    }
     .top-bar-wrap {
         width: 50px;
     }
@@ -3197,17 +3189,11 @@ main {
     .node-table tbody td {
         padding: 7px 8px;
     }
-    .node-table th:first-child,
-    .node-table td:first-child {
-        width: 46%;
+    .node-table .node-ip {
+        width: 104px;
     }
-    .node-table th.node-ip,
-    .node-table td.node-ip {
-        width: 34%;
-    }
-    .node-table th.node-state-cell,
-    .node-table td.node-state-cell {
-        width: 20%;
+    .node-table .node-state-cell {
+        width: 88px;
     }
     .node-name,
     .node-ip-text {
@@ -3218,9 +3204,30 @@ main {
         white-space: nowrap;
         vertical-align: middle;
     }
+    .node-name {
+        max-width: calc(100% - 16px);
+    }
     .server-pill {
         font-size: 9px;
         padding: 2px 5px;
+    }
+
+    .domain-cache-table th,
+    .domain-cache-table td {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+    .domain-cache-table :is(th, td):nth-child(3) {
+        width: 25%;
+    }
+    .domain-cache-table :is(th, td):is(:first-child, :last-child) {
+        width: 1%;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    .domain-cache-table :is(th, td):nth-child(2) {
+        width: auto;
     }
 
     .feed-panel[data-tab-type='aggregate'] .feed-row {
@@ -3269,10 +3276,18 @@ main {
         gap: 6px;
     }
     .stat-mini-label {
-        font-size: 8px;
+        font-size: 9px;
+        letter-spacing: 0.3px;
     }
-    .chart-wrap {
-        height: 160px;
+    .server-stats-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px 8px;
+    }
+    .perf-card .server-stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    .perf-card .server-stats-grid--rtt {
+        grid-template-columns: repeat(5, 1fr);
     }
     .topbar-status,
     .top-bar-wrap {
@@ -3286,10 +3301,11 @@ main {
         font-size: 9px;
         letter-spacing: 0.3px;
     }
-    .node-table tbody td.node-state-cell {
-        white-space: normal;
+    .node-table thead th.node-state-cell {
         text-align: right;
-        word-break: break-word;
+    }
+    .node-table tbody td.node-state-cell {
+        text-align: right;
     }
     .top-lists,
     .feed-panel {
@@ -3309,5 +3325,12 @@ main {
     .feed-filter-content {
         max-height: none;
         overflow-y: auto;
+    }
+}
+
+/* ---- Small phone: ≤380px ---- */
+@media (max-width: 380px) {
+    .last-updated {
+        display: none;
     }
 }

@@ -1577,7 +1577,11 @@ const App = (() => {
         const statsHitRate = denominator > 0 ? Math.round((totalCached / denominator) * 100) : null;
 
         const cacheMax = state.cacheMaxEntries?.[name] || 0;
-        const cachePopHtml = cacheMax > 0 ? Math.round((cachedEntries / cacheMax) * 100) + '%' : formatNumber(cachedEntries);
+        const cachePopHtml = !node?.stats
+            ? '--'
+            : cacheMax > 0
+              ? Math.round((cachedEntries / cacheMax) * 100) + '%'
+              : formatNumber(cachedEntries);
         const cachePopLabel = cacheMax > 0 ? 'Cache Pop.' : 'Entries';
 
         // Without a sample the card shows dashes, and the hit rate comes from the counters.
