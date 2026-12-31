@@ -229,8 +229,19 @@ const Charts = (() => {
         if (!chart) return;
         const node = nodeData[serverName];
         const chartData = node?.stats?.mainChartData;
-        if (!chartData) return;
+        if (!chartData) {
+            // The lines on the chart may belong to another server.
+            if (node?.error) clear();
+            return;
+        }
         updateFromData(chartData, datasetMode, opts);
+    }
+
+    function clear() {
+        chart.data.labels = [];
+        chart.data.datasets = [];
+        chart.options.scales.y1.display = false;
+        chart.update('none');
     }
 
     // ---- Chart data ------------------------------------------------------------------

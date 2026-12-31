@@ -70,6 +70,45 @@ test.describe('frontend/js/charts.js', () => {
         });
     });
 
+    test.describe('servers', () => {
+        test.it('empties the chart for a server that is offline', t => {
+            let drawn = null;
+            const globals = { document: globalThis.document, getComputedStyle: globalThis.getComputedStyle, Chart: globalThis.Chart };
+            t.after(() => Object.assign(globalThis, globals));
+            globalThis.document = { documentElement: {}, getElementById: () => ({ getContext: () => ({}) }) };
+            globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#112233' });
+            globalThis.Chart = class {
+                constructor(_ctx, config) {
+                    Object.assign(this, config);
+                    this.meta = new Map();
+                    drawn = this;
+                }
+                getDatasetMeta(i) {
+                    const dataset = this.data.datasets[i];
+                    if (!this.meta.has(dataset)) this.meta.set(dataset, {});
+                    return this.meta.get(dataset);
+                }
+                isDatasetVisible(i) {
+                    return !this.getDatasetMeta(i).hidden;
+                }
+                update() {}
+            };
+
+            const mainChartData = { labels: ['2026-01-01T00:00:00Z'], datasets: [{ label: 'Total', data: [5] }] };
+            const nodes = { ns1: { stats: { mainChartData } }, ns2: { error: 'no answer' } };
+
+            Charts.update(nodes, 'ns1', 'overview');
+            drawn.options.plugins.legend.onClick(null, { datasetIndex: 0 });
+            Charts.update(nodes, 'ns2', 'overview');
+            assert.deepEqual(drawn.data, { labels: [], datasets: [] });
+
+            // A line the user has hidden stays hidden when the server is back.
+            Charts.update(nodes, 'ns1', 'overview');
+            assert.deepEqual(drawn.data.datasets[0].data, [5]);
+            assert.equal(drawn.isDatasetVisible(0), false);
+        });
+    });
+
     test.describe('RTT overlay', () => {
         test.it('lines the mean RTT up with the minutes of the chart', () => {
             const labels = ['2026-01-01T00:00:00Z', '2026-01-01T00:01:00Z', '2026-01-01T00:02:00Z'];

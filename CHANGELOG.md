@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - The Last Week and Last Month charts now show the right dates; they were one day late.
+- The chart no longer shows the lines of another server when the chosen server is offline.
 
 ## [3.0.0] - 2026-12-30
 
